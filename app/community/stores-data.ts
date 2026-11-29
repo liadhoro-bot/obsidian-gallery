@@ -143,7 +143,9 @@ export const storeSpotlights: StoreSpotlight[] = [
     about:
       'The Kingdom is a Hod Hasharon board game store with shelves packed with games, from party picks to strategy heavyweights.',
     highlights: ['Board games'],
-    offerings: ['board_games'],
+    offerings: ['board_games', 'paints'],
+    // Citadel paints are catalogued as Warhammer Colour; no Tone Pro / Tech Pro yet.
+    paintRanges: [{ brand: 'Warhammer Colour', exceptLines: ['Tone Pro', 'Tech Pro'] }],
     ...noContactYet,
     address: 'Hankin 10',
     phone: '+972 9-894-6404',
