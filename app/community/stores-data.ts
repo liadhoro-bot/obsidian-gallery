@@ -30,6 +30,18 @@ export const storeOfferingLabels: Record<StoreOffering, string> = {
   track: 'Track & Signals',
 }
 
+// A store is assumed to carry every paint in a range, never single paints.
+// brand and lines are spelled exactly as paint_catalog.brand / .line.
+//   { brand: 'Vallejo' }                               every Vallejo line
+//   { brand: 'Vallejo', lines: ['Model Air'] }         only these lines
+//   { brand: 'Vallejo', exceptLines: ['WizKids'] }     all but these lines
+// A brand that isn't in the catalog yet simply matches nothing until it is.
+export type StorePaintRange = {
+  brand: string
+  lines?: string[]
+  exceptLines?: string[]
+}
+
 export type StoreSpotlight = {
   // Stable id: partner_link_clicks.target_id refers to it, so never reuse one.
   id: string
@@ -46,9 +58,9 @@ export type StoreSpotlight = {
   highlights: string[]
   // "What you'll find" boxes, up to 5.
   offerings: StoreOffering[]
-  // Paint brands the store sells, spelled as paint_catalog.brand. Drives
-  // "Where can I buy this?" on the Paints page; leave unset if unknown.
-  paintBrands?: string[]
+  // Paint lines the store stocks. Drives "Where can I buy this?" on the
+  // Paints page; leave unset if unknown. See StorePaintRange.
+  paintRanges?: StorePaintRange[]
   address: string | null
   hours: string[] | null
   // Person to ask for, shown next to the phone number.
@@ -102,7 +114,7 @@ export const storeSpotlights: StoreSpotlight[] = [
     highlights: ['Play tables', 'Game nights'],
     offerings: ['trading_cards', 'board_games', 'miniatures', 'paints', 'play_tables'],
     // Citadel paints are catalogued as Warhammer Colour.
-    paintBrands: ['Warhammer Colour'],
+    paintRanges: [{ brand: 'Warhammer Colour' }],
     ...noContactYet,
     address: 'Shmaryahu Levin 74',
     hours: ['Sun–Thu: 10:00–22:00'],
@@ -181,7 +193,16 @@ export const storeSpotlights: StoreSpotlight[] = [
       'Hobbytech is an online store for painting and modeling supplies: paints and pigments from Vallejo, AK Interactive, AMMO, MRP, Scale75 and GSW, airbrushes, modeling tools, diorama materials and modeling accessories.',
     highlights: ['Vallejo', 'AK', 'AMMO'],
     offerings: ['paints', 'airbrushes', 'hobby_tools', 'scenery'],
-    paintBrands: ['Vallejo', 'AK Interactive', 'Scale75', 'Green Stuff World', 'AMMO', 'MRP'],
+    paintRanges: [
+      { brand: 'Vallejo' },
+      { brand: 'AK Interactive' },
+      { brand: 'Green Stuff World' },
+      { brand: 'Scale75' },
+      // Not in the catalog yet; these start matching once imported under these names.
+      { brand: 'AMMO by Mig' },
+      { brand: 'Mr. Paint' },
+      { brand: 'Abteilung 502' },
+    ],
     ...noContactYet,
     // Online-only; this is the business address, not a shop to visit.
     address: 'Arazim St., Har Halutz 2012100',
@@ -221,16 +242,23 @@ export function getStore(id: string) {
   return storeSpotlights.find((store) => store.id === id && !store.hidden) ?? null
 }
 
-// Visible stores that sell this paint brand. Stores with no paintBrands are
-// left out rather than guessed at.
-export function getStoresForPaintBrand(brand: string) {
-  const wanted = brand.trim().toLowerCase()
-  if (!wanted) return []
+const sameName = (first: string, second: string) =>
+  first.trim().toLowerCase() === second.trim().toLowerCase()
+
+function rangeIncludes(range: StorePaintRange, brand: string, line: string) {
+  if (!sameName(range.brand, brand)) return false
+  if (range.lines) return range.lines.some((name) => sameName(name, line))
+  if (range.exceptLines) return !range.exceptLines.some((name) => sameName(name, line))
+  return true
+}
+
+// Visible stores that stock this paint's brand and line. Stores with no
+// paintRanges are left out rather than guessed at.
+export function getStoresForPaint(brand: string, line: string) {
+  if (!brand.trim()) return []
 
   return getVisibleStores()
-    .filter((store) =>
-      store.paintBrands?.some((storeBrand) => storeBrand.toLowerCase() === wanted)
-    )
+    .filter((store) => store.paintRanges?.some((range) => rangeIncludes(range, brand, line)))
     // In-person stores first, then online.
     .sort((first, second) => Number(first.city === null) - Number(second.city === null))
 }

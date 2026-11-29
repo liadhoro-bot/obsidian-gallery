@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom'
 import Image from 'next/image'
 import dynamic from 'next/dynamic'
 import AppHamburgerMenu from '../components/app-hamburger-menu'
-import { getStoresForPaintBrand, storeHref } from '../community/stores-data'
+import { getStoresForPaint, storeHref } from '../community/stores-data'
 import { TrackedLink } from '../community/tracked-link'
 import { findVisibleFeatureGuideIndex } from '../components/feature-guide-navigation'
 import V3PerfIndicator from '../components/v3-perf-indicator'
@@ -2300,7 +2300,7 @@ function PaintDetailSheet({
   const isCustomPaint = isCustomPaintId(paint.id)
   const [storesPaintId, setStoresPaintId] = useState<string | null>(null)
   const isStoresOpen = storesPaintId === paint.id
-  const stores = useMemo(() => getStoresForPaintBrand(paint.brand), [paint.brand])
+  const stores = useMemo(() => getStoresForPaint(paint.brand, paint.line), [paint.brand, paint.line])
   const [saleAlertErrorPaintId, setSaleAlertErrorPaintId] = useState<string | null>(null)
   const [dragOffset, setDragOffset] = useState(0)
   const dragStartRef = useRef<number | null>(null)
@@ -2545,7 +2545,7 @@ function PaintDetailSheet({
               </ul>
             ) : (
               <p className="mt-2 rounded-[8px] p-3 text-center" data-part="no-stores">
-                None of our partner stores list {paint.brand} yet.
+                None of our partner stores list {[paint.brand, paint.line].filter(Boolean).join(' ')} yet.
               </p>
             )}
           </div>
