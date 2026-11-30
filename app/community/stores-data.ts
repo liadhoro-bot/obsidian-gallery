@@ -200,8 +200,8 @@ export const storeSpotlights: StoreSpotlight[] = [
       { brand: 'AK Interactive' },
       { brand: 'Green Stuff World' },
       { brand: 'Scale75' },
+      { brand: 'AMMO' },
       // Not in the catalog yet; these start matching once imported under these names.
-      { brand: 'AMMO by Mig' },
       { brand: 'Mr. Paint' },
       { brand: 'Abteilung 502' },
     ],
