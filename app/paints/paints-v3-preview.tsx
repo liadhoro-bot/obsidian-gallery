@@ -2300,7 +2300,10 @@ function PaintDetailSheet({
   const isCustomPaint = isCustomPaintId(paint.id)
   const [storesPaintId, setStoresPaintId] = useState<string | null>(null)
   const isStoresOpen = storesPaintId === paint.id
-  const stores = useMemo(() => getStoresForPaint(paint.brand, paint.line), [paint.brand, paint.line])
+  const stores = useMemo(
+    () => getStoresForPaint({ brand: paint.brand, line: paint.line, name: paint.name }),
+    [paint.brand, paint.line, paint.name]
+  )
   const [saleAlertErrorPaintId, setSaleAlertErrorPaintId] = useState<string | null>(null)
   const [dragOffset, setDragOffset] = useState(0)
   const dragStartRef = useRef<number | null>(null)

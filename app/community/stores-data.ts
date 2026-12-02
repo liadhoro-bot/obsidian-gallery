@@ -30,16 +30,20 @@ export const storeOfferingLabels: Record<StoreOffering, string> = {
   track: 'Track & Signals',
 }
 
-// A store is assumed to carry every paint in a range, never single paints.
-// brand and lines are spelled exactly as paint_catalog.brand / .line.
+// Which paints a store stocks. Names are spelled exactly as paint_catalog
+// .brand / .line / .name (case and stray spaces don't matter).
 //   { brand: 'Vallejo' }                               every Vallejo line
 //   { brand: 'Vallejo', lines: ['Model Air'] }         only these lines
 //   { brand: 'Vallejo', exceptLines: ['WizKids'] }     all but these lines
+//   { brand: 'X', lines: ['Base'], paints: ['A'] }     only these paints
+// Use paints for stores with a fixed short list; pair it with lines so a
+// name shared by a pot, an Air and a spray only matches the one stocked.
 // A brand that isn't in the catalog yet simply matches nothing until it is.
 export type StorePaintRange = {
   brand: string
   lines?: string[]
   exceptLines?: string[]
+  paints?: string[]
 }
 
 export type StoreSpotlight = {
@@ -113,8 +117,43 @@ export const storeSpotlights: StoreSpotlight[] = [
       'Sirolynia is a Jerusalem game store for trading cards, board games, Warhammer miniatures and Citadel paints, with play tables where the community meets for open game nights.',
     highlights: ['Play tables', 'Game nights'],
     offerings: ['trading_cards', 'board_games', 'miniatures', 'paints', 'play_tables'],
-    // Citadel paints are catalogued as Warhammer Colour.
-    paintRanges: [{ brand: 'Warhammer Colour' }],
+    // Citadel paints are catalogued as Warhammer Colour. Sirolynia keeps GW's
+    // core best-seller stock only (list from the store, 2026-12); pots, not
+    // Air or spray versions of the same names.
+    paintRanges: [
+      {
+        brand: 'Warhammer Colour',
+        lines: ['Base', 'Layer', 'Shade', 'Contrast', 'Technical', 'Dry'],
+        paints: [
+          'Abaddon Black',
+          'Agrax Earthshade',
+          'Averland Sunset',
+          'Blood Angels Red',
+          'Caledor Sky',
+          'Corax White',
+          'Evil Sunz Scarlet',
+          'Guilliman Flesh',
+          'Iyanden Yellow',
+          'Kislev Flesh',
+          'Leadbelcher',
+          'Macragge Blue',
+          'Mephiston Red',
+          'Moot Green',
+          'Mournfang Brown',
+          'Necron Compound',
+          'Nuln Oil',
+          'Reikland Fleshshade',
+          'Retributor Armour',
+          'Skeleton Horde',
+          'Stirland Mud',
+          'Stormhost Silver',
+          'Ultramarines Blue',
+          "Waaagh! Flesh",
+          'Wraithbone',
+          'Yriel Yellow',
+        ],
+      },
+    ],
     ...noContactYet,
     address: 'Shmaryahu Levin 74',
     hours: ['Sun–Thu: 10:00–22:00'],
@@ -248,20 +287,21 @@ export function getStore(id: string) {
 const sameName = (first: string, second: string) =>
   first.trim().toLowerCase() === second.trim().toLowerCase()
 
-function rangeIncludes(range: StorePaintRange, brand: string, line: string) {
-  if (!sameName(range.brand, brand)) return false
-  if (range.lines) return range.lines.some((name) => sameName(name, line))
-  if (range.exceptLines) return !range.exceptLines.some((name) => sameName(name, line))
+function rangeIncludes(range: StorePaintRange, paint: { brand: string; line: string; name: string }) {
+  if (!sameName(range.brand, paint.brand)) return false
+  if (range.lines && !range.lines.some((line) => sameName(line, paint.line))) return false
+  if (range.exceptLines?.some((line) => sameName(line, paint.line))) return false
+  if (range.paints && !range.paints.some((name) => sameName(name, paint.name))) return false
   return true
 }
 
 // Visible stores that stock this paint's brand and line. Stores with no
 // paintRanges are left out rather than guessed at.
-export function getStoresForPaint(brand: string, line: string) {
-  if (!brand.trim()) return []
+export function getStoresForPaint(paint: { brand: string; line: string; name: string }) {
+  if (!paint.brand.trim()) return []
 
   return getVisibleStores()
-    .filter((store) => store.paintRanges?.some((range) => rangeIncludes(range, brand, line)))
+    .filter((store) => store.paintRanges?.some((range) => rangeIncludes(range, paint)))
     // In-person stores first, then online.
     .sort((first, second) => Number(first.city === null) - Number(second.city === null))
 }
