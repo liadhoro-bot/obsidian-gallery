@@ -235,7 +235,8 @@ export const storeSpotlights: StoreSpotlight[] = [
     highlights: ['Vallejo', 'AK', 'AMMO'],
     offerings: ['paints', 'airbrushes', 'hobby_tools', 'scenery'],
     paintRanges: [
-      { brand: 'Vallejo' },
+      // Squidmar Color is brand new and not stocked in Israel yet.
+      { brand: 'Vallejo', exceptLines: ['Squidmar Color'] },
       { brand: 'AK Interactive' },
       { brand: 'Green Stuff World' },
       { brand: 'Scale75' },
@@ -265,7 +266,7 @@ export const storeSpotlights: StoreSpotlight[] = [
       'ModelTrains is an Israeli online model railway shop with starter sets, locomotives, passenger and freight cars and track from Märklin, Minitrix and Piko, mainly in H0 and N scale, plus scenery, buildings, signaling and paints.',
     highlights: ['Märklin', 'Piko', 'Minitrix'],
     offerings: ['trains', 'track', 'scenery', 'paints'],
-    paintRanges: [{ brand: 'Vallejo' }],
+    paintRanges: [{ brand: 'Vallejo', exceptLines: ['Squidmar Color'] }],
     ...noContactYet,
     image: '/community/stores/modeltrains.webp',
     photos: ['/community/stores/modeltrains.webp'],
