@@ -264,6 +264,8 @@ async function ThemesContent({
             `
             )
             .eq('user_id', userId)
+            // Quick Saved paint lists live in The Bitz Box until filed.
+            .eq('in_bitz_box', false)
             .order('created_at', { ascending: false })
         : Promise.resolve({ data: [], error: null }),
       userId
@@ -448,6 +450,7 @@ export default async function ThemesPage({ searchParams }: Props) {
         .from('themes')
         .select('id')
         .eq('user_id', user.id)
+        .eq('in_bitz_box', false)
         .limit(1)
         .maybeSingle(),
       supabase

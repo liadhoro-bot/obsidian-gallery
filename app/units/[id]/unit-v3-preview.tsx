@@ -23,11 +23,14 @@ import {
 } from './actions'
 import type { GalleryUploadResult } from '../../../utils/images/gallery-upload'
 import WorkbenchGallery from '../../components/gallery/workbench-gallery'
+import MoveButton from '../../bitz-box/move-button'
 import FeatureOnDashboardButton from '../../components/feature-on-dashboard-button'
 import styles from './unit-v3-silver.module.css'
 import { OverviewTab, WorkflowTab, type WorkbenchTab } from './unit-workbench-tabs'
 import type { UnitWorkflow } from './unit-workflow-model'
+import type { EntityLink } from '../../bitz-box/bitz-types'
 
+const MoveItemSheet = dynamic(() => import('../../bitz-box/move-item-sheet'), { ssr: false })
 const FeatureGuideTour = dynamic(() => import('../../components/feature-guide-tour'), {
   ssr: false,
 })
@@ -75,6 +78,8 @@ export type PreviewUnit = {
   // Painting Notes added on the unit page (unit_notes), newest first.
   unitNotes?: UnitNote[]
   unitNotesAvailable?: boolean
+  // Links and videos filed to the unit (entity_links), newest first.
+  references?: EntityLink[]
   availableProjects?: PreviewProject[]
   selectedProjectIds?: string[]
 }
@@ -997,6 +1002,7 @@ function UnitV3GalleryCard({
     [unit.galleryImages, kind]
   )
   const isSnapshot = kind === 'snapshot'
+  const [movingImage, setMovingImage] = useState<PreviewGalleryImage | null>(null)
 
   const handleImagesChange = useCallback(
     (nextImages: PreviewGalleryImage[]) => {
@@ -1027,64 +1033,91 @@ function UnitV3GalleryCard({
   )
 
   return (
-    <WorkbenchGallery<PreviewGalleryImage>
-      images={images}
-      title={isSnapshot ? 'Progress / Snapshots' : 'Inspiration / Art'}
-      subtitle={
-        isSnapshot
-          ? 'progress photos, plus snapshots from Paint Mode'
-          : 'reference art, scheme ideas and the hero image'
-      }
-      emptyText={
-        isSnapshot
-          ? 'No progress photos yet. Add one here or take a snapshot in Paint Mode.'
-          : 'No inspiration images yet.'
-      }
-      featureGuideTarget={isSnapshot ? undefined : 'units.detail.gallery'}
-      samplerSourceType="unit_gallery"
-      getSrc={(image) => image.image}
-      getAlt={(image) => image.alt || unit.name}
-      isPending={(image) => Boolean(image.isOptimistic)}
-      createOptimisticImage={(_file, previewUrl) => ({
-        id: `optimistic-${crypto.randomUUID()}`,
-        image: previewUrl,
-        alt: unit.name,
-        isFeatured: false,
-        isSnapshot,
-        createdAt: new Date().toISOString(),
-        sortOrder: null,
-        storageBucket: null,
-        storagePath: null,
-        isOptimistic: true,
-      })}
-      onImagesChange={handleImagesChange}
-      uploadImages={async (files, source) => {
-        const formData = new FormData()
-        formData.set('unitId', unit.id)
-        formData.set('uploadSource', source)
-        if (isSnapshot) formData.set('galleryKind', 'snapshot')
-        files.forEach((file) => formData.append('image', file))
-
-        const result = await uploadUnitGalleryImages(formData)
-
-        return {
-          uploaded: mapUploadedUnitImages(result, unit.name),
-          error: result?.failed.length
-            ? `Could not upload ${result.failed
-                .map((failure) => `${failure.fileName}: ${failure.reason}`)
-                .join('; ')}`
-            : null,
+    <>
+      <WorkbenchGallery<PreviewGalleryImage>
+        images={images}
+        title={isSnapshot ? 'Progress / Snapshots' : 'Inspiration / Art'}
+        subtitle={
+          isSnapshot
+            ? 'progress photos, plus snapshots from Paint Mode'
+            : 'reference art, scheme ideas and the hero image'
         }
-      }}
-      setFeaturedImage={(imageId) => setFeaturedUnitImage(unit.id, imageId)}
-      deleteImages={async (imageIds) => {
-        const formData = new FormData()
-        formData.set('unitId', unit.id)
-        imageIds.forEach((imageId) => formData.append('imageIds', imageId))
-        await deleteUnitImage(formData)
-      }}
-      reorderImages={(imageIds) => reorderUnitImages(unit.id, imageIds)}
-    />
+        emptyText={
+          isSnapshot
+            ? 'No progress photos yet. Add one here or take a snapshot in Paint Mode.'
+            : 'No inspiration images yet.'
+        }
+        featureGuideTarget={isSnapshot ? undefined : 'units.detail.gallery'}
+        samplerSourceType="unit_gallery"
+        getSrc={(image) => image.image}
+        getAlt={(image) => image.alt || unit.name}
+        isPending={(image) => Boolean(image.isOptimistic)}
+        createOptimisticImage={(_file, previewUrl) => ({
+          id: `optimistic-${crypto.randomUUID()}`,
+          image: previewUrl,
+          alt: unit.name,
+          isFeatured: false,
+          isSnapshot,
+          createdAt: new Date().toISOString(),
+          sortOrder: null,
+          storageBucket: null,
+          storagePath: null,
+          isOptimistic: true,
+        })}
+        onImagesChange={handleImagesChange}
+        uploadImages={async (files, source) => {
+          const formData = new FormData()
+          formData.set('unitId', unit.id)
+          formData.set('uploadSource', source)
+          if (isSnapshot) formData.set('galleryKind', 'snapshot')
+          files.forEach((file) => formData.append('image', file))
+
+          const result = await uploadUnitGalleryImages(formData)
+
+          return {
+            uploaded: mapUploadedUnitImages(result, unit.name),
+            error: result?.failed.length
+              ? `Could not upload ${result.failed
+                  .map((failure) => `${failure.fileName}: ${failure.reason}`)
+                  .join('; ')}`
+              : null,
+          }
+        }}
+        setFeaturedImage={(imageId) => setFeaturedUnitImage(unit.id, imageId)}
+        deleteImages={async (imageIds) => {
+          const formData = new FormData()
+          formData.set('unitId', unit.id)
+          imageIds.forEach((imageId) => formData.append('imageIds', imageId))
+          await deleteUnitImage(formData)
+        }}
+        reorderImages={(imageIds) => reorderUnitImages(unit.id, imageIds)}
+        lightboxActions={(image, close) => (
+          <MoveButton
+            onClick={() => {
+              close()
+              setMovingImage(image)
+            }}
+          />
+        )}
+      />
+      {movingImage ? (
+        <MoveItemSheet
+          open
+          mode="move"
+          kind="picture"
+          itemId={movingImage.id}
+          current={{ type: 'unit', id: unit.id }}
+          isProgressPicture={isSnapshot}
+          onClose={() => setMovingImage(null)}
+          onMoved={() => {
+            const movedId = movingImage.id
+            onLocalUnitChange((current) =>
+              current ? { ...current, galleryImages: (current.galleryImages ?? []).filter((item) => item.id !== movedId) } : current
+            )
+          }}
+        />
+      ) : null}
+    </>
   )
 }
 

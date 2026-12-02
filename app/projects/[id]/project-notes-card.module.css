@@ -1,0 +1,107 @@
+/* Project Notes - lined paper notes inside the parchment project panel. */
+
+.editor {
+  display: grid;
+  gap: var(--og-space-2);
+  margin-top: var(--og-space-3);
+}
+
+.editor textarea {
+  width: 100%;
+  min-height: 84px;
+  padding: 4px var(--og-space-3);
+  border: 1px solid var(--og-border-medium);
+  border-radius: var(--og-radius-s);
+  background-color: var(--og-paper-50);
+  background-image: repeating-linear-gradient(180deg, transparent 0 25px, color-mix(in srgb, var(--og-steel-500) 20%, transparent) 25px 26px);
+  background-position: 0 4px;
+  background-attachment: local;
+  color: var(--og-ink-950);
+  font: inherit;
+  line-height: 26px;
+  resize: vertical;
+  box-shadow: var(--og-shadow-pressed);
+}
+
+.button {
+  justify-self: end;
+  min-height: 36px;
+  padding: 0 var(--og-space-3);
+  border: 1px solid color-mix(in srgb, var(--og-brass-700) 70%, var(--og-ink-950));
+  border-radius: var(--og-radius-s);
+  background: var(--og-material-paper-card);
+  color: var(--og-ink-950);
+  font-weight: 700;
+  box-shadow: var(--og-shadow-control-built);
+  cursor: pointer;
+}
+
+.button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.list {
+  display: grid;
+  gap: var(--og-space-2);
+  margin: var(--og-space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.note {
+  padding: var(--og-space-2) var(--og-space-3);
+  border: 1px solid var(--og-border-subtle);
+  border-radius: var(--og-radius-s);
+  background: var(--og-paper-50);
+  color: var(--og-ink-950);
+}
+
+.noteHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--og-space-2);
+}
+
+.date {
+  color: var(--og-ink-650);
+  font-size: var(--og-type-caption);
+  font-weight: 700;
+}
+
+.actions {
+  display: inline-flex;
+  justify-content: flex-end;
+  gap: 2px;
+}
+
+.quiet,
+.danger {
+  padding: 4px 8px;
+  border: 0;
+  background: transparent;
+  color: var(--og-ink-800);
+  font-size: var(--og-type-caption);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.danger {
+  color: var(--og-status-danger);
+}
+
+.body {
+  margin: var(--og-space-1) 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.error {
+  margin: var(--og-space-2) 0 0;
+  color: var(--og-status-danger);
+  font-size: var(--og-type-caption);
+  font-weight: 600;
+}

@@ -1,0 +1,138 @@
+/*
+ * Dashboard Quick Actions - OG-WDS, per the dashboard mockup: a dark bronze
+ * tray in a brass frame, an engraved "Quick Actions" header between two
+ * hairline flourishes, and three parchment keys in thin brass frames.
+ */
+
+.panel {
+  --qa-brass-light: #e3c58a;
+  --qa-brass: #b48a4a;
+  --qa-brass-deep: #6e4c22;
+  position: relative;
+  display: grid;
+  gap: var(--og-space-2);
+  padding: var(--og-space-2) var(--og-space-3) var(--og-space-3);
+  border: 1px solid color-mix(in srgb, var(--og-brass-700) 80%, black);
+  border-radius: var(--og-radius-m);
+  background:
+    radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, #6d5a37 55%, transparent), transparent 70%),
+    linear-gradient(180deg, #4a3c25, #30261a);
+  box-shadow:
+    inset 0 0 0 2px color-mix(in srgb, #c9a56a 55%, transparent),
+    inset 0 1px 0 3px color-mix(in srgb, #e8cf98 22%, transparent),
+    inset 0 0 18px color-mix(in srgb, black 45%, transparent),
+    0 2px 0 color-mix(in srgb, var(--og-walnut-950) 80%, black),
+    0 6px 14px color-mix(in srgb, black 35%, transparent);
+}
+
+.header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--og-space-2);
+  margin: 2px 0 0;
+  color: var(--og-paper-50);
+  font-family: var(--og-font-display);
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 0 color-mix(in srgb, black 55%, transparent);
+  white-space: nowrap;
+}
+
+.flourish {
+  position: relative;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, #c9a56a 80%, transparent));
+}
+
+.flourish:last-child {
+  background: linear-gradient(270deg, transparent, color-mix(in srgb, #c9a56a 80%, transparent));
+}
+
+/* The small brass diamond where each hairline meets the title. */
+.flourish::after {
+  position: absolute;
+  top: -3px;
+  right: 0;
+  width: 6px;
+  height: 6px;
+  background: #c9a56a;
+  transform: rotate(45deg);
+  content: '';
+}
+
+.flourish:last-child::after {
+  right: auto;
+  left: 0;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--og-space-2);
+}
+
+.tile {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 6px;
+  min-height: 84px;
+  padding: var(--og-space-2) var(--og-space-1);
+  border: 1px solid var(--qa-brass-deep);
+  border-radius: 10px;
+  background:
+    radial-gradient(120% 70% at 50% 0%, color-mix(in srgb, white 22%, transparent), transparent 70%),
+    var(--og-asset-parchment-fiber),
+    linear-gradient(180deg, #e4d3b2, #c9b08c);
+  background-size: 100% 100%, 300px auto, 100% 100%;
+  color: var(--og-ink-950);
+  text-align: center;
+  text-decoration: none;
+  box-shadow:
+    inset 0 0 0 1px var(--qa-brass-light),
+    inset 0 0 0 2px color-mix(in srgb, var(--qa-brass) 70%, transparent),
+    inset 0 -2px 0 color-mix(in srgb, var(--og-walnut-700, #5a4230) 25%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--qa-brass-deep) 80%, black),
+    0 2px 3px color-mix(in srgb, black 45%, transparent);
+  cursor: pointer;
+  transition: transform var(--og-motion-fast) var(--og-ease-physical), box-shadow var(--og-motion-fast) var(--og-ease-physical);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tile:active {
+  transform: translateY(1px);
+  box-shadow:
+    inset 0 0 0 1px var(--qa-brass-light),
+    inset 0 0 0 2px color-mix(in srgb, var(--qa-brass) 70%, transparent),
+    inset 0 2px 4px color-mix(in srgb, black 25%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--qa-brass-deep) 80%, black);
+}
+
+.tile:focus-visible {
+  outline: var(--og-focus-width) solid color-mix(in srgb, var(--og-focus) 82%, white);
+  outline-offset: var(--og-focus-offset);
+}
+
+.icon {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  color: var(--og-ink-950);
+}
+
+.icon svg {
+  width: 32px;
+  height: 32px;
+}
+
+.label {
+  color: var(--og-ink-950);
+  font-family: var(--og-font-display);
+  font-size: 1.02rem;
+  font-weight: 700;
+  line-height: 1.05;
+}

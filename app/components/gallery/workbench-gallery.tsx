@@ -2,7 +2,7 @@
 
 import Image from 'next/image'
 import { useEffect, useRef, useState } from 'react'
-import type { ChangeEvent } from 'react'
+import type { ChangeEvent, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import SampleColorFromImageAction from '@/components/color-sampler/SampleColorFromImageAction'
 import type { ColorSamplerSource } from '@/components/color-sampler/types'
@@ -49,6 +49,8 @@ type Props<T extends WorkbenchGalleryItem> = {
   reorderImages: (imageIds: string[]) => Promise<void>
   samplerSourceType?: Exclude<ColorSamplerSource, 'vault_upload' | 'vault_camera'>
   featureGuideTarget?: string
+  // Extra buttons in the full-screen view, e.g. "Move to…".
+  lightboxActions?: (image: T, close: () => void) => ReactNode
 }
 
 function errorMessage(error: unknown, fallback: string) {
@@ -71,6 +73,7 @@ export default function WorkbenchGallery<T extends WorkbenchGalleryItem>({
   reorderImages,
   samplerSourceType,
   featureGuideTarget,
+  lightboxActions,
 }: Props<T>) {
   const [localImages, setLocalImages] = useState<T[]>(images)
   const imagesRef = useRef<T[]>(images)
@@ -545,15 +548,18 @@ export default function WorkbenchGallery<T extends WorkbenchGalleryItem>({
                 if (event.target === event.currentTarget) setExpandedImageId(null)
               }}
             >
-              {samplerSourceType && !isPending(expandedImage) ? (
+              {(samplerSourceType || lightboxActions) && !isPending(expandedImage) ? (
                 <div className={styles.lightboxTools}>
-                  <SampleColorFromImageAction
-                    imageSrc={getSrc(expandedImage)}
-                    imageAlt={getAlt(expandedImage)}
-                    sourceType={samplerSourceType}
-                    sourceId={expandedImage.id}
-                    label="Match Paint"
-                  />
+                  {lightboxActions?.(expandedImage, () => setExpandedImageId(null))}
+                  {samplerSourceType ? (
+                    <SampleColorFromImageAction
+                      imageSrc={getSrc(expandedImage)}
+                      imageAlt={getAlt(expandedImage)}
+                      sourceType={samplerSourceType}
+                      sourceId={expandedImage.id}
+                      label="Match Paint"
+                    />
+                  ) : null}
                 </div>
               ) : null}
               <button

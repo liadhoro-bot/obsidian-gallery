@@ -11,11 +11,14 @@ import ProjectsV3Preview from './projects-v3-preview'
 import { hasV3PreviewSession } from '../../lib/v3-preview-server'
 import { getProjectsV3Payload } from './projects-v3-data'
 import { projectsFeatureGuides } from '../components/feature-guide-presets'
+import { getBitzBoxSummary } from '../bitz-box/bitz-data'
+import BitzBoxFolderCard from '../bitz-box/bitz-box-folder-card'
 
 type ProjectsPageProps = {
   searchParams: Promise<{
     preview?: string
     tab?: string
+    create?: string
   }>
 }
 
@@ -170,8 +173,11 @@ export default async function ProjectsPage({ searchParams }: ProjectsPageProps) 
   }
 
   if (isPreview) {
-    const payload = await perf.measure('v3 projects data', () =>
-      getProjectsV3Payload(user.id)
+    const [payload, bitzBox] = await perf.measure('v3 projects data', () =>
+      Promise.all([
+        getProjectsV3Payload(user.id),
+        getBitzBoxSummary(supabase, user.id).catch(() => null),
+      ])
     )
 
     perf.total()
@@ -180,6 +186,8 @@ export default async function ProjectsPage({ searchParams }: ProjectsPageProps) 
         featureGuides={projectsFeatureGuides}
         initialProjects={payload.projects}
         initialUnits={payload.units}
+        initialCreate={resolvedSearchParams.create === 'unit' || resolvedSearchParams.create === 'project' ? resolvedSearchParams.create : null}
+        bitzBoxSlot={bitzBox ? <BitzBoxFolderCard count={bitzBox.count} thumbnails={bitzBox.thumbnails} /> : null}
       />
     )
   }

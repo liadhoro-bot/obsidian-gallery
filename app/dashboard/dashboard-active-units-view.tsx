@@ -31,6 +31,7 @@ import { LoadingPanels } from '../components/navigation-feedback/loading-surface
 import { WorkbenchShell } from '@/src/components/v3/composition/workbench-shell'
 import { clearDashboardReturn, rememberDashboardReturn } from './dashboard-return-store'
 import RecommendedActionCard, { type RecommendedActionCardProps } from './recommended-action-card'
+import DashboardQuickActionsV3 from './dashboard-quick-actions-v3'
 
 type ActiveTab = 'profile' | 'painting-table'
 
@@ -719,6 +720,7 @@ export default function DashboardActiveUnitsView({
       >
         {currentTab === 'painting-table' ? (
           <div className={styles.dashboardBody}>
+            <DashboardQuickActionsV3 />
             {recommendedAction ? (
               <RecommendedActionCard {...recommendedAction} />
             ) : (

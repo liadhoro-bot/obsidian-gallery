@@ -47,6 +47,10 @@ import type {
   UnitStatus,
 } from './unit-v3-preview'
 import styles from './unit-workbench-og.module.css'
+import dynamic from 'next/dynamic'
+import ReferencesList from '../../bitz-box/references-list'
+
+const MoveItemSheet = dynamic(() => import('../../bitz-box/move-item-sheet'), { ssr: false })
 
 export type WorkbenchTab = 'overview' | 'workflow'
 
@@ -309,6 +313,9 @@ export function OverviewTab({ unit, autoStart, onEditGallery, onLocalUnitChange 
       <SessionOverviewCard unit={unit} />
       <UnitDetailsCard unit={unit} onLocalUnitChange={onLocalUnitChange} />
       <GalleryCard unit={unit} onEditGallery={onEditGallery} />
+      <Card icon="layers" title="References" indicator="unit-references-card">
+        <ReferencesList target={{ type: 'unit', id: unit.id }} links={unit.references ?? []} />
+      </Card>
     </div>
   )
 }
@@ -728,6 +735,7 @@ function NotesSheetBody({ unit, notes, onLocalUnitChange }: {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
+  const [movingNoteId, setMovingNoteId] = useState<string | null>(null)
   const [saving, startSaving] = useTransition()
   const [error, setError] = useState<string | null>(null)
   const canAdd = unit.unitNotesAvailable !== false
@@ -860,6 +868,16 @@ function NotesSheetBody({ unit, notes, onLocalUnitChange }: {
                       Edit
                     </button>
                     {note.kind === 'note' ? (
+                      <button
+                        type="button"
+                        onClick={() => { setMovingNoteId(note.id); setConfirmDeleteId(null) }}
+                        disabled={saving}
+                        className={styles.smallButtonQuiet}
+                      >
+                        Move
+                      </button>
+                    ) : null}
+                    {note.kind === 'note' ? (
                       confirmDeleteId === note.id ? (
                         <button type="button" onClick={() => remove(note)} disabled={saving} className={styles.smallButtonDanger}>
                           Delete?
@@ -902,6 +920,23 @@ function NotesSheetBody({ unit, notes, onLocalUnitChange }: {
         </ul>
       ) : null}
       {error ? <p role="alert" className={styles.error}>{error}</p> : null}
+      {movingNoteId ? (
+        <MoveItemSheet
+          open
+          mode="move"
+          kind="note"
+          itemId={movingNoteId}
+          current={{ type: 'unit', id: unit.id }}
+          onClose={() => setMovingNoteId(null)}
+          onMoved={() => {
+            const movedId = movingNoteId
+            onLocalUnitChange((current) =>
+              current ? { ...current, unitNotes: (current.unitNotes ?? []).filter((item) => item.id !== movedId) } : current
+            )
+            router.refresh()
+          }}
+        />
+      ) : null}
     </>
   )
 }
@@ -927,6 +962,8 @@ function UnitPaletteSheetBody({ unit }: { unit: PreviewUnit }) {
 function GalleryCard({ unit, onEditGallery }: { unit: PreviewUnit; onEditGallery: (focus?: 'snapshots') => void }) {
   const [viewing, setViewing] = useState<'inspiration' | 'snapshots' | null>(null)
   const [zoomed, setZoomed] = useState<PreviewGalleryImage | null>(null)
+  const [movingImage, setMovingImage] = useState<PreviewGalleryImage | null>(null)
+  const router = useRouter()
   const images = unit.galleryImages ?? []
   const inspiration = images.filter((image) => !image.isSnapshot)
   const snapshots = images
@@ -1008,7 +1045,30 @@ function GalleryCard({ unit, onEditGallery }: { unit: PreviewUnit; onEditGallery
       {zoomed ? (
         <div className={styles.lightbox} data-wb-sheet="true" role="dialog" aria-modal="true" aria-label={zoomed.alt} onClick={() => setZoomed(null)}>
           <Image src={zoomed.image} alt={zoomed.alt} fill sizes="100vw" className="object-contain" />
+          <button
+            type="button"
+            className={styles.lightboxMove}
+            onClick={(event) => {
+              event.stopPropagation()
+              setMovingImage(zoomed)
+              setZoomed(null)
+            }}
+          >
+            Move to…
+          </button>
         </div>
+      ) : null}
+      {movingImage ? (
+        <MoveItemSheet
+          open
+          mode="move"
+          kind="picture"
+          itemId={movingImage.id}
+          current={{ type: 'unit', id: unit.id }}
+          isProgressPicture={Boolean(movingImage.isSnapshot)}
+          onClose={() => setMovingImage(null)}
+          onMoved={() => router.refresh()}
+        />
       ) : null}
     </Card>
   )

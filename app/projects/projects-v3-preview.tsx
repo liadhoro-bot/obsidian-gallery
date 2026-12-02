@@ -5,6 +5,7 @@ import Link from '@/app/components/navigation-feedback/navigation-link'
 import dynamic from 'next/dynamic'
 import { useRouter } from '@/app/components/navigation-feedback/navigation-provider'
 import { FormEvent, useMemo, useState, useTransition } from 'react'
+import type { ReactNode } from 'react'
 import AppHamburgerMenu from '../components/app-hamburger-menu'
 import { openUpgradePrompt } from '../components/upgrade/upgrade-prompt'
 import { findVisibleFeatureGuideIndex } from '../components/feature-guide-navigation'
@@ -160,16 +161,22 @@ export default function ProjectsV3Preview({
   featureGuides = [],
   initialProjects: liveProjects,
   initialUnits: liveUnits,
+  bitzBoxSlot = null,
+  initialCreate = null,
 }: {
   featureGuides?: FeatureGuideEntry[]
   initialProjects?: PreviewProject[]
   initialUnits?: PreviewUnit[]
+  // The Bitz Box folder; only passed once the painter has Quick Saved something.
+  bitzBoxSlot?: ReactNode
+  // ?create=unit|project (dashboard New Unit) opens the create sheet on arrival.
+  initialCreate?: 'unit' | 'project' | null
 }) {
   const router = useRouter()
   const defaultUnitProjectId = liveProjects
     ? liveProjects[0]?.id ?? 'new'
     : initialProjects[0].id
-  const [activeTab, setActiveTab] = useState<ProjectsTab>('projects')
+  const [activeTab, setActiveTab] = useState<ProjectsTab>(initialCreate === 'unit' ? 'units' : 'projects')
   const [projects] = useState(
     liveProjects ?? initialProjects
   )
@@ -177,7 +184,7 @@ export default function ProjectsV3Preview({
     liveUnits ?? initialUnits
   )
   const [activeGuideIndex, setActiveGuideIndex] = useState<number | null>(null)
-  const [isCreateOpen, setIsCreateOpen] = useState(false)
+  const [isCreateOpen, setIsCreateOpen] = useState(Boolean(initialCreate))
   const [projectName, setProjectName] = useState('')
   const [projectDescription, setProjectDescription] = useState('')
   const [projectImagePreview, setProjectImagePreview] = useState<string | null>(null)
@@ -420,6 +427,8 @@ export default function ProjectsV3Preview({
         />
 
         <Tabs activeTab={activeTab} onTabChange={setActiveTab} />
+
+        {activeTab === 'projects' ? bitzBoxSlot : null}
 
         {activeTab === 'projects' ? (
           <ProjectsTab

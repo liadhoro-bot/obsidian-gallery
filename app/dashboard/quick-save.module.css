@@ -1,0 +1,502 @@
+/*
+ * Quick Save dialog - OG-WDS. Sits inside OgDialog (parchment panel, brass
+ * close). Everything here is CSS bevels from tokens; the only images are the
+ * user's own thumbnails, shown as content (object-fit: cover).
+ */
+
+.dialog {
+  max-width: 420px;
+}
+
+/* Brass gem hung on the top edge, like the mockup's crest. */
+.gem {
+  position: absolute;
+  top: -21px;
+  left: 50%;
+  z-index: 3;
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  transform: translateX(-50%) rotate(45deg);
+  border: var(--og-border-width) solid color-mix(in srgb, var(--og-brass-700) 80%, var(--og-ink-950));
+  border-radius: 10px;
+  background: var(--og-material-ebonized-control);
+  color: var(--og-brass-500);
+  box-shadow: var(--og-shadow-control-built), 0 8px 18px color-mix(in srgb, var(--og-ink-950) 40%, transparent);
+}
+
+.gem svg {
+  transform: rotate(-45deg);
+}
+
+/* ---------- Paste field ---------- */
+
+.pasteField {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--og-space-2);
+  min-height: var(--og-control-h-lg);
+  padding-inline: var(--og-space-3) var(--og-space-1);
+  border: 1px solid var(--og-border-medium);
+  border-radius: var(--og-radius-s);
+  background: var(--og-paper-50);
+  color: var(--og-ink-650);
+  box-shadow: var(--og-shadow-pressed);
+}
+
+.pasteInput {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  border: 0;
+  background: transparent;
+  color: var(--og-ink-950);
+  font: inherit;
+  font-size: var(--og-type-body);
+  outline: none;
+}
+
+.pasteInput::placeholder {
+  color: var(--og-ink-500);
+  font-family: var(--og-font-display);
+  font-style: italic;
+  font-size: 1.05rem;
+}
+
+.pasteField:focus-within {
+  outline: var(--og-focus-width) solid color-mix(in srgb, var(--og-focus) 82%, white);
+  outline-offset: var(--og-focus-offset);
+}
+
+.pasteButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 38px;
+  padding: 0 var(--og-space-3);
+  border: 1px solid color-mix(in srgb, var(--og-brass-700) 70%, var(--og-ink-950));
+  border-radius: var(--og-radius-s);
+  background: var(--og-material-paper-card);
+  color: var(--og-ink-950);
+  font-family: var(--og-font-ui);
+  font-size: var(--og-type-label);
+  font-weight: 700;
+  box-shadow: var(--og-shadow-control-built);
+  cursor: pointer;
+}
+
+.pasteButton:active {
+  transform: translateY(var(--og-press-depth));
+}
+
+.hint,
+.error {
+  margin: calc(-1 * var(--og-space-2)) 0 0;
+  font-size: var(--og-type-caption);
+  line-height: var(--og-leading-caption);
+  color: var(--og-ink-650);
+}
+
+.error {
+  color: var(--og-status-danger);
+  font-weight: 600;
+}
+
+/* ---------- "or quick add" ---------- */
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: var(--og-space-3);
+  margin: 0;
+  color: var(--og-ink-650);
+  font-size: var(--og-type-label);
+  font-weight: 700;
+  letter-spacing: var(--og-tracking-label);
+  text-transform: uppercase;
+}
+
+.divider::before,
+.divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: color-mix(in srgb, var(--og-brass-700) 55%, transparent);
+}
+
+.quickAddList {
+  display: grid;
+  gap: var(--og-space-2);
+}
+
+.quickAddRow {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--og-space-3);
+  min-height: 64px;
+  padding: var(--og-space-2) var(--og-space-3);
+  border: 1px solid var(--og-border-medium);
+  border-radius: var(--og-radius-m);
+  background: var(--og-material-paper-card);
+  color: var(--og-ink-950);
+  text-align: start;
+  box-shadow: var(--og-shadow-control-built);
+  cursor: pointer;
+  transition: transform var(--og-motion-fast) var(--og-ease-physical);
+}
+
+.quickAddRow:active {
+  transform: translateY(var(--og-press-depth));
+}
+
+.quickAddIcon {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  place-items: center;
+  border-inline-end: 1px solid color-mix(in srgb, var(--og-brass-700) 40%, transparent);
+  color: var(--og-ink-800);
+}
+
+.quickAddText {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.quickAddText strong {
+  font-family: var(--og-font-display);
+  font-size: 1.2rem;
+  line-height: 1.1;
+}
+
+.quickAddText small {
+  color: var(--og-ink-650);
+  font-size: var(--og-type-caption);
+}
+
+/* ---------- Staged item ---------- */
+
+.detected {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--og-space-2);
+  margin: 0;
+  padding: var(--og-space-2) var(--og-space-3);
+  border: 1px solid color-mix(in srgb, var(--og-brass-700) 50%, transparent);
+  border-radius: var(--og-radius-s);
+  background: color-mix(in srgb, var(--og-paper-50) 70%, transparent);
+  color: var(--og-ink-800);
+  font-size: var(--og-type-label);
+  font-weight: 600;
+}
+
+.previewCard {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--og-space-3);
+  padding: var(--og-space-2);
+  border: 1px solid var(--og-border-medium);
+  border-radius: var(--og-radius-m);
+  background: var(--og-material-paper-card);
+  box-shadow: var(--og-shadow-constructed-card);
+}
+
+.previewCard[data-loading="true"] .previewText strong {
+  color: var(--og-ink-650);
+}
+
+.previewThumb {
+  display: grid;
+  width: 96px;
+  aspect-ratio: 16 / 10;
+  place-items: center;
+  overflow: hidden;
+  border-radius: var(--og-radius-s);
+  background: var(--og-paper-200);
+  color: var(--og-ink-650);
+  box-shadow: var(--og-shadow-photo-mount);
+}
+
+.previewThumb {
+  position: relative;
+}
+
+.previewThumb[data-tall='true'] {
+  width: 72px;
+  aspect-ratio: 4 / 5;
+}
+
+.previewThumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Link thumbnails: the whole picture (tall reels too) over a blurred copy. */
+.previewBackdrop {
+  position: absolute;
+  inset: -10px;
+  background-position: center;
+  background-size: cover;
+  filter: blur(10px) brightness(0.62);
+}
+
+.previewThumb img.previewFit {
+  position: absolute;
+  inset: 0;
+  object-fit: contain;
+}
+
+.previewText {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.previewText strong {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-family: var(--og-font-display);
+  font-size: 1.1rem;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.previewText small {
+  overflow: hidden;
+  color: var(--og-ink-650);
+  font-size: var(--og-type-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.iconButton {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 0;
+  border-radius: var(--og-radius-round);
+  background: transparent;
+  color: var(--og-ink-650);
+  cursor: pointer;
+}
+
+.iconButton:hover {
+  background: color-mix(in srgb, var(--og-ink-950) 8%, transparent);
+}
+
+.textLink {
+  justify-self: center;
+  border: 0;
+  background: transparent;
+  color: var(--og-ink-800);
+  font-size: var(--og-type-label);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* ---------- Note ---------- */
+
+.noteArea {
+  /* Ruled paper: the rule pattern starts where the text starts (padding-top)
+     and scrolls with the text, so every line of writing sits on a rule. */
+  --note-pad: 6px;
+  width: 100%;
+  min-height: 174px;
+  padding: var(--note-pad) var(--og-space-3);
+  border: 1px solid var(--og-border-medium);
+  border-radius: var(--og-radius-s);
+  background-color: var(--og-paper-50);
+  background-image: repeating-linear-gradient(180deg, transparent 0 27px, color-mix(in srgb, var(--og-steel-500) 28%, transparent) 27px 28px);
+  background-position: 0 var(--note-pad);
+  background-attachment: local;
+  color: var(--og-ink-950);
+  font: inherit;
+  font-size: var(--og-type-body);
+  line-height: 28px;
+  resize: vertical;
+  box-shadow: var(--og-shadow-pressed);
+}
+
+.noteArea:focus-visible {
+  outline: var(--og-focus-width) solid color-mix(in srgb, var(--og-focus) 82%, white);
+  outline-offset: var(--og-focus-offset);
+}
+
+/* ---------- Paints ---------- */
+
+.paintList {
+  display: grid;
+  gap: var(--og-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.paintRow {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--og-space-3);
+  padding: var(--og-space-2) var(--og-space-3);
+  border: 1px solid var(--og-border-subtle);
+  border-radius: var(--og-radius-s);
+  background: var(--og-paper-50);
+}
+
+.paintSwatch {
+  width: 32px;
+  height: 32px;
+  border: 1px solid color-mix(in srgb, var(--og-ink-950) 30%, transparent);
+  border-radius: var(--og-radius-round);
+  box-shadow: inset 0 2px 3px rgb(255 255 255 / 0.3), inset 0 -2px 4px rgb(0 0 0 / 0.25);
+}
+
+.paintText {
+  display: grid;
+  min-width: 0;
+}
+
+.paintText strong {
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.paintText small {
+  color: var(--og-ink-650);
+  font-size: var(--og-type-caption);
+}
+
+.addPaintButton {
+  min-height: var(--og-control-h);
+  border: 1px dashed var(--og-border-medium);
+  border-radius: var(--og-radius-s);
+  background: transparent;
+  color: var(--og-ink-800);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* ---------- Saved ---------- */
+
+.savedSeal {
+  display: grid;
+  width: 76px;
+  height: 76px;
+  place-items: center;
+  justify-self: center;
+  border: var(--og-border-width) solid color-mix(in srgb, var(--og-brass-700) 80%, var(--og-ink-950));
+  border-radius: var(--og-radius-round);
+  background: var(--og-material-ebonized-control);
+  color: var(--og-brass-500);
+  box-shadow: var(--og-shadow-control-built), inset 0 0 0 4px color-mix(in srgb, var(--og-brass-500) 35%, transparent);
+}
+
+.savedActions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--og-space-2);
+}
+
+.primaryButton,
+.secondaryButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--og-control-h-lg);
+  padding: 0 var(--og-space-3);
+  border: 1px solid var(--og-border-medium);
+  border-radius: var(--og-radius-m);
+  background: var(--og-material-paper-card);
+  color: var(--og-ink-950);
+  font-family: var(--og-font-display);
+  font-size: 1.15rem;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: var(--og-shadow-control-built);
+  cursor: pointer;
+}
+
+.primaryButton {
+  border-color: color-mix(in srgb, var(--og-brass-700) 80%, black);
+  background: var(--og-material-brass);
+  box-shadow: var(--og-shadow-brass-plate);
+}
+
+.primaryButton:active,
+.secondaryButton:active {
+  transform: translateY(var(--og-press-depth));
+}
+
+/* ---------- Link cover (sites that hide their preview picture) ---------- */
+
+.coverPrompt {
+  display: grid;
+  gap: var(--og-space-2);
+  padding: var(--og-space-2) var(--og-space-3);
+  border-inline-start: 3px solid var(--og-brass-700);
+  border-radius: var(--og-radius-s);
+  background: color-mix(in srgb, var(--og-brass-500) 10%, transparent);
+}
+
+.coverPrompt > p {
+  margin: 0;
+  color: var(--og-ink-800);
+  font-size: var(--og-type-caption);
+  font-weight: 600;
+  line-height: var(--og-leading-caption);
+}
+
+.coverButtons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--og-space-2);
+}
+
+.coverButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 var(--og-space-3);
+  border: 1px solid var(--og-border-medium);
+  border-radius: var(--og-radius-round);
+  background: var(--og-material-paper-card);
+  color: var(--og-ink-950);
+  font-size: var(--og-type-caption);
+  font-weight: 700;
+  box-shadow: var(--og-shadow-control-built);
+  cursor: pointer;
+}
+
+.coverButton svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Note length (notes stop at 4,000 characters). */
+.charCount {
+  justify-self: end;
+  margin-top: calc(var(--og-space-1) * -1);
+  color: var(--og-ink-650);
+  font-size: var(--og-type-caption);
+}
+
+.charCount[data-near='true'] {
+  color: #8a2a1f;
+  font-weight: 700;
+}

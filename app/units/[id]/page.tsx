@@ -20,6 +20,8 @@ import {
 } from '../../components/feature-guide-presets'
 import type { FeatureGuideEntry } from '../../components/feature-guide-types'
 import { getUnitWorkflow } from './unit-workflow-data'
+import { isProgressImage } from '../../bitz-box/bitz-types'
+import { getEntityLinks } from '../../bitz-box/bitz-data'
 
 type PageProps = {
   params: Promise<{ id: string }>
@@ -97,6 +99,7 @@ type UnitV3ImageRow = {
   storage_bucket: string | null
   storage_path: string | null
   unit_session_id: string | null
+  gallery_kind?: string | null
 }
 
 type UnitV3SessionRow = {
@@ -290,11 +293,12 @@ async function getUnitV3PreviewUnit(id: string, userId: string) {
     initialStepsResult,
     workflow,
     unitNotesResult,
+    references,
   ] = await Promise.all([
     supabase
       .from('image_assets')
       .select(
-        'id, image_url, is_featured, created_at, sort_order, alt_text, storage_bucket, storage_path, unit_session_id'
+        'id, image_url, is_featured, created_at, sort_order, alt_text, storage_bucket, storage_path, unit_session_id, gallery_kind'
       )
       .eq('entity_type', 'unit')
       .eq('entity_id', id)
@@ -398,6 +402,7 @@ async function getUnitV3PreviewUnit(id: string, userId: string) {
       .eq('user_id', userId)
       .order('created_at', { ascending: false })
       .limit(200),
+    getEntityLinks(supabase, userId, 'unit', id),
   ])
 
   if (imagesResult.error) {
@@ -467,10 +472,10 @@ async function getUnitV3PreviewUnit(id: string, userId: string) {
       stageKey: image.alt_text?.startsWith('stage:')
         ? image.alt_text.replace('stage:', '')
         : null,
-      // Paint Mode snapshots (and the old per-stage photos) are progress;
-      // everything else uploaded to the unit is inspiration / art.
+      // gallery_kind decides; without it Paint Mode snapshots and the old
+      // per-stage photos are progress, everything else inspiration / art.
       isSnapshot:
-        Boolean(image.unit_session_id) || Boolean(image.alt_text?.startsWith('stage:')),
+        isProgressImage(image),
       sessionId: image.unit_session_id ?? null,
       createdAt: image.created_at,
       sortOrder: image.sort_order,
@@ -597,6 +602,7 @@ async function getUnitV3PreviewUnit(id: string, userId: string) {
     progressSteps,
     workflow,
     unitNotesAvailable,
+    references,
     unitNotes: ((unitNotesResult.data ?? []) as { id: string; body: string; created_at: string; updated_at: string }[]).map((note) => ({
       id: note.id,
       body: note.body,

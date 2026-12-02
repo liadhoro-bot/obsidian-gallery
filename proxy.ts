@@ -70,6 +70,7 @@ export default async function proxy(request: NextRequest) {
   const isInspectionPreviewRoute =
     pathname === '/onboarding' ||
     pathname === '/projects' ||
+    pathname === '/bitz-box' ||
     pathname.startsWith('/projects/') ||
     pathname === '/paints' ||
     pathname === '/guides' ||

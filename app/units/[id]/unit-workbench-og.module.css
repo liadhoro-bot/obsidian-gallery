@@ -640,6 +640,23 @@ button.thumbEmpty {
   cursor: zoom-out;
 }
 
+.lightboxMove {
+  position: absolute;
+  inset: auto 50% max(24px, env(safe-area-inset-bottom)) auto;
+  transform: translateX(50%);
+  min-height: 44px;
+  padding: 0 22px;
+  border: 1px solid color-mix(in srgb, var(--og-brass-700) 80%, black);
+  border-radius: 999px;
+  background: var(--og-material-brass);
+  color: var(--og-ink-950);
+  font-family: var(--og-font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  box-shadow: var(--og-shadow-brass-plate);
+  cursor: pointer;
+}
+
 /* ---------- Next steps ---------- */
 
 .track {

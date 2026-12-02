@@ -36,6 +36,15 @@ export type ProjectImage = {
   is_primary?: boolean | null
   sort_order?: number | null
   created_at?: string | null
+  gallery_kind?: string | null
+  unit_session_id?: string | null
+}
+
+export type ProjectNote = {
+  id: string
+  body: string
+  created_at: string
+  updated_at: string
 }
 
 export type ProjectUnit = {

@@ -3,6 +3,7 @@ import 'server-only'
 import { createClient } from '../../utils/supabase/server'
 import { closeExpiredUnitSessions } from '../../utils/sessions/expire-unit-sessions'
 import { getSupabaseImageUrl } from '../../utils/images/supabase-image'
+import { isProgressImage } from '../bitz-box/bitz-types'
 import { getGuideFilesByIds } from '../guides/guides-v3-data'
 import { getGuidesV3DeckDetail } from '../guides/guides-v3-detail-data'
 import {
@@ -168,7 +169,7 @@ async function loadPaintModeUnit(
       .maybeSingle(),
     supabase
       .from('image_assets')
-      .select('id, image_url, is_featured, created_at, sort_order, alt_text, unit_session_id')
+      .select('id, image_url, is_featured, created_at, sort_order, alt_text, unit_session_id, gallery_kind')
       .eq('entity_type', 'unit')
       .eq('entity_id', unitId)
       .eq('user_id', userId)
@@ -236,6 +237,7 @@ async function loadPaintModeUnit(
     created_at: string | null
     alt_text: string | null
     unit_session_id: string | null
+    gallery_kind?: string | null
   }>
   const toImage = (image: (typeof images)[number]): PaintModeImage => ({
     id: image.id,
@@ -247,7 +249,7 @@ async function loadPaintModeUnit(
   // Same split as the unit page: session photos and stage-tagged progress
   // photos (incl. ones added from the unit's gallery manager) are snapshots.
   const isSnapshot = (image: (typeof images)[number]) =>
-    Boolean(image.unit_session_id) || Boolean(image.alt_text?.startsWith('stage:'))
+    isProgressImage(image)
   const snapshots = images
     .filter(isSnapshot)
     .sort((a, b) => Date.parse(a.created_at ?? '') - Date.parse(b.created_at ?? ''))

@@ -15,6 +15,7 @@ import FeatureOnDashboardButton from '../../components/feature-on-dashboard-butt
 import { setProjectFeatured } from './actions'
 import type {
   ProjectImage,
+  ProjectNote,
   ProjectRow,
   ProjectTheme,
   ProjectUnit,
@@ -23,6 +24,7 @@ import type {
   UnitStage,
 } from './types'
 import type { GalleryUploadResult } from '../../../utils/images/gallery-upload'
+import type { EntityLink } from '../../bitz-box/bitz-types'
 import type { FeatureGuideEntry } from '../../components/feature-guide-types'
 import styles from './project-detail-silver.module.css'
 
@@ -39,6 +41,8 @@ type Props = {
   featuredProjectImage: ProjectImage | null
   isProjectFeatured: boolean
   projectImages: ProjectImage[]
+  projectNotes: ProjectNote[]
+  projectReferences: EntityLink[]
   projectUnitCount: number
   projectTotalSessionSeconds: number
   units: ProjectUnit[]
@@ -70,6 +74,8 @@ export default function ProjectDetailClient({
   featuredProjectImage,
   isProjectFeatured,
   projectImages,
+  projectNotes,
+  projectReferences,
   projectUnitCount,
   projectTotalSessionSeconds,
   units,
@@ -250,6 +256,8 @@ export default function ProjectDetailClient({
           projectUnitCount={projectUnitCount}
           projectTotalSessionSeconds={projectTotalSessionSeconds}
           projectImages={projectImages}
+          projectNotes={projectNotes}
+          projectReferences={projectReferences}
           projectImagesError={projectImagesError}
           uploadProjectImageAction={uploadProjectImageAction}
           setFeaturedProjectImageAction={setFeaturedProjectImageAction}

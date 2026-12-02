@@ -2,6 +2,7 @@ import ProjectPaletteCard from './project-palette-card'
 import ProjectGalleryCardLazy from './project-gallery-card-lazy'
 import type {
   ProjectImage,
+  ProjectNote,
   ProjectRow,
   ProjectTheme,
   SerializableError,
@@ -9,6 +10,9 @@ import type {
 import type { GalleryUploadResult } from '../../../utils/images/gallery-upload'
 import styles from './project-detail-silver.module.css'
 import AssignedContentCard from '../../guides/shared/assigned-content-card'
+import ReferencesList from '../../bitz-box/references-list'
+import type { EntityLink } from '../../bitz-box/bitz-types'
+import ProjectNotesCard from './project-notes-card'
 
 type Props = {
   project: ProjectRow | null
@@ -17,6 +21,8 @@ type Props = {
   projectUnitCount: number
   projectTotalSessionSeconds: number
   projectImages: ProjectImage[]
+  projectNotes: ProjectNote[]
+  projectReferences: EntityLink[]
   projectImagesError: SerializableError | null
   uploadProjectImageAction: (formData: FormData) => Promise<GalleryUploadResult | void>
   setFeaturedProjectImageAction: (formData: FormData) => Promise<void>
@@ -40,6 +46,8 @@ export default function ProjectDetailsTab({
   projectUnitCount,
   projectTotalSessionSeconds,
   projectImages,
+  projectNotes,
+  projectReferences,
   projectImagesError,
   uploadProjectImageAction,
   setFeaturedProjectImageAction,
@@ -85,6 +93,15 @@ export default function ProjectDetailsTab({
       <ProjectPaletteCard theme={projectTheme} projectId={projectId} />
 
       <AssignedContentCard targetType="project" targetId={projectId} />
+
+      <ProjectNotesCard key={projectNotes.map((note) => note.id).join(',')} projectId={projectId} notes={projectNotes} />
+
+      <section className={styles.panel} data-project-indicator="project-references">
+        <p className={styles.eyebrow}>References</p>
+        <div className="mt-3">
+          <ReferencesList target={{ type: 'project', id: projectId }} links={projectReferences} />
+        </div>
+      </section>
 
       <ProjectGalleryCardLazy
         project={project}

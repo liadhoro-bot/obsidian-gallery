@@ -16,6 +16,7 @@ import NominateForContestCard from '../../../components/contests/nominate-for-co
 import { getEligibleContestsForSource } from '../../../lib/contests/queries'
 import { isCurrentUserAdmin } from '../../../lib/admin'
 import { hasV3PreviewSession } from '../../../lib/v3-preview-server'
+import { getEntityLinks, getProjectNotes } from '../../bitz-box/bitz-data'
 import { getFeatureGuidesForPage } from '../../components/feature-guide-data'
 import { projectDetailFeatureGuides } from '../../components/feature-guide-presets'
 import styles from './project-detail-silver.module.css'
@@ -409,6 +410,7 @@ async function uploadProjectImage(formData: FormData) {
 
   const projectId = formData.get('projectId')?.toString()
   const altText = formData.get('altText')?.toString().trim() || null
+  const galleryKind = formData.get('galleryKind') === 'progress' ? 'progress' : 'inspiration'
   const uploadSource =
     formData.get('uploadSource') === 'camera' ? 'camera' : 'gallery_picker'
   const files = formData
@@ -494,6 +496,7 @@ async function uploadProjectImage(formData: FormData) {
         entity_id: projectId,
         image_url: publicUrl,
         alt_text: altText,
+        gallery_kind: galleryKind,
         is_featured: isFirstImage,
         is_primary: isFirstImage,
         sort_order: nextSortOrder++,
@@ -501,7 +504,7 @@ async function uploadProjectImage(formData: FormData) {
         storage_path: filePath,
       })
       .select(
-        'id, image_url, is_featured, created_at, sort_order, alt_text, storage_bucket, storage_path'
+        'id, image_url, is_featured, created_at, sort_order, alt_text, storage_bucket, storage_path, gallery_kind'
       )
       .single()
 
@@ -747,7 +750,7 @@ async function getProjectDetailData(args: {
   const { projectId, userId } = args
   // The image is independent of the unit/progress chain. Await both only when
   // assembling the final result, preserving the original rendered content.
-  const [data, featuredProjectImageResult, projectFeaturedResult] = await Promise.all([
+  const [data, featuredProjectImageResult, projectFeaturedResult, projectNotes, projectReferences] = await Promise.all([
     getProjectDetailBody({ ...args, supabase }),
     supabase
         .from('image_assets')
@@ -767,9 +770,13 @@ async function getProjectDetailData(args: {
       .eq('id', projectId)
       .eq('user_id', userId)
       .maybeSingle(),
+    args.activeTab === 'details' ? getProjectNotes(supabase, userId, projectId) : Promise.resolve([]),
+    args.activeTab === 'details' ? getEntityLinks(supabase, userId, 'project', projectId) : Promise.resolve([]),
   ])
   return {
     ...data,
+    projectNotes,
+    projectReferences,
     featuredProjectImage: data.project
       ? (featuredProjectImageResult.data as ProjectImage | null) ?? null
       : null,
@@ -876,7 +883,7 @@ async function getProjectDetailBody({
           : Promise.resolve({ data: null, error: null }),
         supabase
           .from('image_assets')
-          .select('id, entity_id, image_url, alt_text, is_featured, created_at, storage_bucket, storage_path')
+          .select('id, entity_id, image_url, alt_text, is_featured, created_at, storage_bucket, storage_path, gallery_kind, unit_session_id')
           .eq('entity_type', 'project')
           .eq('entity_id', projectId)
           .eq('user_id', userId)
@@ -1091,6 +1098,8 @@ export default async function ProjectDetailPage({
           featuredProjectImage={data.featuredProjectImage}
           isProjectFeatured={data.isProjectFeatured}
           projectImages={data.projectImages}
+          projectNotes={data.projectNotes}
+          projectReferences={data.projectReferences}
           projectUnitCount={data.projectUnitCount}
           projectTotalSessionSeconds={data.projectTotalSessionSeconds}
           units={data.units}
