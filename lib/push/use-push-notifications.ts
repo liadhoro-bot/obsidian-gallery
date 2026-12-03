@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   removePushSubscription,
   savePushSubscription,
@@ -52,6 +52,139 @@ async function getRegistration() {
   })
 }
 
+// Set when the painter turns notifications off in the app, so a permission
+// that is still granted in the phone doesn't switch them back on.
+const USER_OFF_KEY = 'og:push:user-off'
+
+function readUserOff() {
+  try {
+    return window.localStorage.getItem(USER_OFF_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function writeUserOff(off: boolean) {
+  try {
+    if (off) window.localStorage.setItem(USER_OFF_KEY, '1')
+    else window.localStorage.removeItem(USER_OFF_KEY)
+  } catch {}
+}
+
+// The permission this device had when we last looked. A switch to granted
+// since then means it was allowed outside the app (phone settings, or a
+// system box that answered late).
+const LAST_PERMISSION_KEY = 'og:push:last-permission'
+
+function readLastPermission() {
+  try {
+    return window.localStorage.getItem(LAST_PERMISSION_KEY)
+  } catch {
+    return null
+  }
+}
+
+function writeLastPermission(current: NotificationPermission) {
+  try {
+    window.localStorage.setItem(LAST_PERMISSION_KEY, current)
+  } catch {}
+}
+
+/** Where to allow notifications by hand on this device. */
+export function pushSettingsHelp() {
+  const ua = typeof navigator === 'undefined' ? '' : navigator.userAgent
+  if (isIos()) return 'Open your iPhone Settings → Notifications → Obsidian Gallery and turn on Allow Notifications, then come back.'
+  if (/Android/i.test(ua)) {
+    return isStandalone()
+      ? 'Open your phone Settings → Apps → Obsidian Gallery → Notifications and allow them, then come back.'
+      : 'Tap the icon left of the address bar → Permissions → Notifications and allow them, then come back.'
+  }
+  return 'Click the icon left of the address bar, allow Notifications for this site, then come back.'
+}
+
+/**
+ * Asks for permission, but never waits forever: on some phones the system box
+ * vanishes without an answer when the painter leaves the app (screenshot,
+ * screen recorder, app switch). Whatever the permission is once they are
+ * back, or after a minute, is the answer.
+ */
+function requestPermissionSafely(): Promise<NotificationPermission> {
+  return new Promise((resolve) => {
+    let done = false
+    let wentAway = false
+    const finish = (value: NotificationPermission) => {
+      if (done) return
+      done = true
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.clearTimeout(timer)
+      resolve(value)
+    }
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        wentAway = true
+        return
+      }
+      // Give a still-open box a moment to report its own answer first.
+      if (wentAway) window.setTimeout(() => finish(Notification.permission), 800)
+    }
+    const timer = window.setTimeout(() => finish(Notification.permission), 60_000)
+    document.addEventListener('visibilitychange', onVisibility)
+    try {
+      const result = Notification.requestPermission((value) => finish(value))
+      if (result && typeof result.then === 'function') {
+        result.then(finish, () => finish(Notification.permission))
+      }
+    } catch {
+      finish(Notification.permission)
+    }
+  })
+}
+
+async function subscribeAndSave(source: string) {
+  if (!VAPID_PUBLIC_KEY) throw new Error('Notifications are not available yet.')
+  const registration = await getRegistration()
+  await navigator.serviceWorker.ready
+  const subscription =
+    (await registration.pushManager.getSubscription()) ??
+    (await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
+    }))
+  const result = await savePushSubscription(JSON.parse(JSON.stringify(subscription)), navigator.userAgent)
+  if (result.error) {
+    await subscription.unsubscribe()
+    throw new Error(result.error)
+  }
+  writeUserOff(false)
+  track('permission_granted', source, 'granted')
+}
+
+/**
+ * Notifications were just allowed outside the app (phone settings, or a
+ * system box that answered late) and this device has no subscription yet:
+ * finish the job without asking again. Never when the permission was already
+ * granted last time we looked, so turning them off in the app sticks.
+ */
+export async function adoptGrantedPermission(source = 'settings_sync'): Promise<boolean> {
+  if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) return false
+  const current = Notification.permission
+  const previous = readLastPermission()
+  // Only a switch to granted is adopted; 'granted' is recorded once handled,
+  // so a failed attempt is retried next time.
+  if (current !== 'granted' || (previous !== 'default' && previous !== 'denied')) {
+    writeLastPermission(current)
+    return false
+  }
+  if (!VAPID_PUBLIC_KEY || readUserOff()) {
+    writeLastPermission(current)
+    return false
+  }
+  const registration = await navigator.serviceWorker.getRegistration('/')
+  if (!(await registration?.pushManager.getSubscription())) await subscribeAndSave(source)
+  writeLastPermission(current)
+  return true
+}
+
 /** What this device's push state is right now, without asking anything. */
 export async function detectPushStatus(): Promise<PushStatus> {
   const supported =
@@ -85,21 +218,54 @@ export function usePushNotifications(source = 'settings') {
   const [status, setStatus] = useState<PushStatus>('loading')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const busyRef = useRef(false)
 
+  // Re-read the device whenever the painter comes back to the app: they may
+  // have allowed or blocked notifications in the phone's settings meanwhile.
   useEffect(() => {
     let cancelled = false
 
-    detectPushStatus()
-      .then((next) => !cancelled && setStatus(next))
-      .catch(() => !cancelled && setStatus('off'))
+    async function sync() {
+      if (busyRef.current) return
+      try {
+        if (await adoptGrantedPermission(source)) setError(null)
+      } catch (adoptError) {
+        if (!cancelled) setError(adoptError instanceof Error ? adoptError.message : 'Could not turn on notifications.')
+      }
+      const next = await detectPushStatus().catch(() => 'off' as const)
+      if (cancelled) return
+      setStatus(next)
+      if (next === 'on') setError(null)
+    }
+
+    void sync()
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void sync()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('focus', onVisible)
+
+    let permissionStatus: PermissionStatus | null = null
+    navigator.permissions
+      ?.query({ name: 'notifications' as PermissionName })
+      .then((result) => {
+        if (cancelled) return
+        permissionStatus = result
+        result.onchange = () => void sync()
+      })
+      .catch(() => {})
 
     return () => {
       cancelled = true
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('focus', onVisible)
+      if (permissionStatus) permissionStatus.onchange = null
     }
-  }, [])
+  }, [source])
 
   const enable = useCallback(async () => {
-    if (!VAPID_PUBLIC_KEY) return
+    if (!VAPID_PUBLIC_KEY || busyRef.current) return
+    busyRef.current = true
     setBusy(true)
     setError(null)
     try {
@@ -107,7 +273,9 @@ export function usePushNotifications(source = 'settings') {
       // user gesture.
       // The tracking call isn't awaited, so the prompt still comes from the tap.
       if (Notification.permission !== 'granted') track('native_prompt_requested', source, 'prompt')
-      const permission = await Notification.requestPermission()
+      const permission =
+        Notification.permission === 'granted' ? 'granted' : await requestPermissionSafely()
+      writeLastPermission(permission)
       if (permission !== 'granted') {
         track(
           permission === 'denied' ? 'permission_denied' : 'permission_observed',
@@ -115,29 +283,15 @@ export function usePushNotifications(source = 'settings') {
           permission === 'denied' ? 'denied' : 'prompt'
         )
         setStatus(permission === 'denied' ? 'denied' : 'off')
+        // Closed without an answer, or the phone stopped showing the box
+        // after earlier dismissals: say where to allow it by hand.
+        if (permission === 'default') {
+          setError(`Your phone didn't confirm. Tap again, or allow them yourself. ${pushSettingsHelp()}`)
+        }
         return
       }
 
-      const registration = await getRegistration()
-      await navigator.serviceWorker.ready
-      const subscription =
-        (await registration.pushManager.getSubscription()) ??
-        (await registration.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
-        }))
-
-      const result = await savePushSubscription(
-        JSON.parse(JSON.stringify(subscription)),
-        navigator.userAgent
-      )
-      if (result.error) {
-        await subscription.unsubscribe()
-        setError(result.error)
-        setStatus('off')
-        return
-      }
-      track('permission_granted', source, 'granted')
+      await subscribeAndSave(source)
       setStatus('on')
     } catch (enableError) {
       setError(
@@ -147,11 +301,13 @@ export function usePushNotifications(source = 'settings') {
       )
       setStatus('off')
     } finally {
+      busyRef.current = false
       setBusy(false)
     }
   }, [source])
 
   const disable = useCallback(async () => {
+    busyRef.current = true
     setBusy(true)
     setError(null)
     try {
@@ -162,6 +318,7 @@ export function usePushNotifications(source = 'settings') {
         await subscription.unsubscribe()
         track('subscription_removed', source, 'granted')
       }
+      writeUserOff(true)
       setStatus('off')
     } catch (disableError) {
       setError(
@@ -170,6 +327,7 @@ export function usePushNotifications(source = 'settings') {
           : 'Could not turn off notifications.'
       )
     } finally {
+      busyRef.current = false
       setBusy(false)
     }
   }, [source])
@@ -199,7 +357,7 @@ export function describePushStatus(status: PushStatus) {
     case 'unconfigured':
       return 'Notifications are not available yet.'
     case 'denied':
-      return 'Notifications are blocked for this app. Allow them in your phone or browser settings, then come back.'
+      return `Notifications are blocked on this device. ${pushSettingsHelp()}`
     case 'off':
       return 'Get reminders and updates on this device.'
     case 'on':

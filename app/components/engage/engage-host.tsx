@@ -7,7 +7,7 @@ import {
   recordNotificationEvent,
   recordVisitAndGetPrompt,
 } from '../../engage/actions'
-import { detectPushStatus, usePushNotifications } from '../../../lib/push/use-push-notifications'
+import { adoptGrantedPermission, detectPushStatus, usePushNotifications } from '../../../lib/push/use-push-notifications'
 import type { RenderedMessage } from '../../../lib/engage/types'
 import { PopupView, TopperView } from './engage-surfaces'
 
@@ -147,6 +147,8 @@ export default function EngageHost() {
     lastCheck.current = { path: pathname, at: now }
 
     async function run() {
+      // Allowed in the phone's settings since last time: finish setting it up.
+      await adoptGrantedPermission('app_open').catch(() => false)
       const pushStatus = await detectPushStatus().catch(() => 'unsupported' as const)
 
       // Keep the server's view of this device's permission current, once a day.
