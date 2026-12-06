@@ -51,7 +51,7 @@ export default function GroupMemberDetails({ details, unitCount }: Props) {
           <p className={styles.eyebrow}>Notes from the host</p>
           <ul className="mt-3 space-y-3">
             {details.notes.map((note) => (
-              <li key={note.id} className="whitespace-pre-line rounded-[6px] border border-white/10 bg-black/20 p-3 text-sm leading-6">
+              <li key={note.id} className="whitespace-pre-line rounded-[6px] border border-black/10 bg-black/[0.04] p-3 text-sm leading-6">
                 {note.body}
               </li>
             ))}

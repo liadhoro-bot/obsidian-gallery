@@ -63,13 +63,13 @@ export default async function GroupEntryPage({ params }: EntryPageProps) {
                 {stages.map((stage) => (
                   <li key={stage.key} className="flex items-center gap-2 text-sm">
                     <span aria-hidden="true">{stage.done ? '✓' : '○'}</span>
-                    <span className={stage.done ? '' : 'text-white/60'}>{stage.label}</span>
+                    <span className={stage.done ? '' : 'opacity-55'}>{stage.label}</span>
                   </li>
                 ))}
               </ul>
             ) : null}
             {entry.modelCount ? (
-              <p className="mt-4 text-sm text-white/70">
+              <p className="mt-4 text-sm opacity-75">
                 {entry.modelCount} {entry.modelCount === 1 ? 'model' : 'models'}
               </p>
             ) : null}
@@ -88,7 +88,7 @@ export default async function GroupEntryPage({ params }: EntryPageProps) {
                     />
                     <span className="min-w-0">
                       <span className="block truncate">{paint.name}</span>
-                      {paint.brand ? <span className="block truncate text-xs text-white/50">{paint.brand}</span> : null}
+                      {paint.brand ? <span className="block truncate text-xs opacity-60">{paint.brand}</span> : null}
                     </span>
                   </li>
                 ))}

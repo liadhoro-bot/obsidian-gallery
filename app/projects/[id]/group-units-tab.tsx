@@ -141,7 +141,7 @@ function UnitRow({
         <div className="flex flex-1 flex-col justify-between p-4">
           <div className="min-w-0">
             <p className="truncate text-lg font-semibold text-[color:var(--og-text-primary)]">{unit.name}</p>
-            <p className="mt-1 flex items-center gap-2 text-xs text-white/60">
+            <p className="mt-1 flex items-center gap-2 text-xs opacity-70">
               {unit.ownerAvatarUrl ? (
                 <Image
                   src={unit.ownerAvatarUrl}
@@ -170,7 +170,7 @@ function UnitRow({
         <button
           type="button"
           onClick={onRemove}
-          className="absolute right-2 top-2 rounded-full border border-white/15 bg-black/60 px-2.5 py-1 text-[11px] font-bold text-white/80"
+          className="absolute left-2 top-2 rounded-full border border-white/15 bg-black/60 px-2.5 py-1 text-[11px] font-bold text-white/80"
         >
           Remove
         </button>
