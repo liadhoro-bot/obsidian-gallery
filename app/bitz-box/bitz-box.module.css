@@ -202,6 +202,9 @@
 .item {
   position: relative;
   min-width: 0;
+  /* Held cards are dragged, so no text selection or long-press callout. */
+  -webkit-touch-callout: none;
+  user-select: none;
   overflow: hidden;
   border: 1px solid color-mix(in srgb, #8a6a3e 55%, transparent);
   border-radius: 12px;
@@ -475,4 +478,16 @@
   color: var(--og-ink-950);
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+
+/* The card being dragged floats above the others. */
+.item[data-dragging] {
+  z-index: 20;
+  cursor: grabbing;
+  box-shadow: 0 14px 30px rgb(0 0 0 / 0.5), 0 0 0 2px color-mix(in srgb, var(--og-brass-500) 80%, transparent);
+  opacity: 0.96;
+}
+
+.item[data-dragging] .menuWrap {
+  visibility: hidden;
 }

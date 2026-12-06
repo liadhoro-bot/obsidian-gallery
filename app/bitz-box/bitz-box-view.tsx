@@ -5,10 +5,11 @@ import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } f
 import { useRouter } from '@/app/components/navigation-feedback/navigation-provider'
 import Link from '@/app/components/navigation-feedback/navigation-link'
 import { OgPlaque, WorkbenchShell } from '@/src/components/v3'
-import { deleteItem, refreshLinkPreview } from './actions'
+import { deleteItem, refreshLinkPreview, saveBitzOrder } from './actions'
 import { linkFallbackTitle, providerLabels } from './link-preview'
 import LinkCoverButton from './link-cover-button'
-import type { BitzItem, BitzKind, BitzNote, BitzPaintList } from './bitz-types'
+import { applyBitzOrder, bitzKey, type BitzItem, type BitzKind, type BitzNote, type BitzPaintList } from './bitz-types'
+import { useCardDrag } from './use-card-drag'
 import styles from './bitz-box.module.css'
 
 const QuickSaveDialog = dynamic(() => import('../dashboard/quick-save-dialog'), { ssr: false })
@@ -263,6 +264,8 @@ export default function BitzBoxView({ items }: { items: BitzItem[] }) {
   const [editing, setEditing] = useState<BitzNote | BitzPaintList | null>(null)
   const [toastLink, setToastLink] = useState<string | null>(null)
   const refreshed = useRef<Set<string>>(new Set())
+  // The order after a drag, kept here so it holds while the page refreshes.
+  const [order, setOrder] = useState<string[] | null>(null)
 
   // Facebook/Instagram links saved before the embed readers existed have no picture yet;
   // fetch it once in the background and show it when it arrives.
@@ -288,7 +291,10 @@ export default function BitzBoxView({ items }: { items: BitzItem[] }) {
   }, [menuFor])
   const [, startRemoving] = useTransition()
 
-  const remaining = useMemo(() => items.filter((item) => !gone.has(`${item.kind}:${item.id}`)), [gone, items])
+  const remaining = useMemo(() => {
+    const left = items.filter((item) => !gone.has(bitzKey(item)))
+    return order ? applyBitzOrder(left, order) : left
+  }, [gone, items, order])
   const visible = useMemo(() => remaining.filter((item) => matches(item, filter)), [filter, remaining])
   const counts = useMemo(() => {
     const map = new Map<Filter, number>()
@@ -296,7 +302,7 @@ export default function BitzBoxView({ items }: { items: BitzItem[] }) {
     return map
   }, [remaining])
 
-  // Two columns of different-height cards, newest first, each card going to the
+  // Two columns of different-height cards, in the saved order, each card going to the
   // shorter column (keeps the reading order roughly left-right, top-down).
   const columns = useMemo(() => {
     const result: [BitzItem[], BitzItem[]] = [[], []]
@@ -308,6 +314,32 @@ export default function BitzBoxView({ items }: { items: BitzItem[] }) {
     }
     return result
   }, [covers, visible])
+
+  const visibleKeys = useMemo(() => visible.map(bitzKey), [visible])
+
+  // A filtered drag moves only the cards on screen; the hidden ones keep their places.
+  function mergeOrder(next: string[]) {
+    const shown = new Set(next)
+    const queue = [...next]
+    return remaining.map(bitzKey).map((key) => (shown.has(key) ? queue.shift()! : key))
+  }
+
+  const { dragKey, cardProps } = useCardDrag({
+    keys: visibleKeys,
+    onStart: () => setMenuFor(null),
+    onReorder: (next) => setOrder(mergeOrder(next)),
+    onDrop: (next) => {
+      const full = mergeOrder(next)
+      setOrder(full)
+      void saveBitzOrder(full).then((result) => {
+        if (!result.ok) {
+          setToastLink(null)
+          setToast('Couldn’t save the new order.')
+          window.setTimeout(() => setToast(null), 3200)
+        }
+      })
+    },
+  })
 
   function hide(item: { kind: BitzKind; id: string }, hidden: boolean) {
     setGone((current) => {
@@ -336,7 +368,7 @@ export default function BitzBoxView({ items }: { items: BitzItem[] }) {
     const needsCover = item.kind === 'link' && !item.thumbnailUrl && !covers[item.id]
     const media = item.kind === 'picture' || Boolean(thumbOf(item, covers[item.id]))
     return (
-      <li key={key} className={styles.item} data-kind={item.kind} data-media={media}>
+      <li key={key} {...cardProps(key)} className={styles.item} data-kind={item.kind} data-media={media} data-dragging={dragKey === key || undefined}>
         <CardContent item={item} cover={covers[item.id]} onEdit={() => { if (item.kind === 'note' || item.kind === 'paints') setEditing(item) }} />
         <span className={styles.menuWrap} data-card-menu>
           <button
@@ -411,7 +443,7 @@ export default function BitzBoxView({ items }: { items: BitzItem[] }) {
           +
         </button>
       </header>
-      <p className={styles.lede}>Everything you Quick Saved. File each piece to a unit, project or guide when you know where it goes.</p>
+      <p className={styles.lede}>Everything you Quick Saved. File each piece to a unit, project or guide when you know where it goes. Hold a card to move it around.</p>
 
       <div className={styles.filters} role="tablist" aria-label="Filter">
         {filters

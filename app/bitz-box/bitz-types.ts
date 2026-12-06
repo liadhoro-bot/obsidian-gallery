@@ -102,3 +102,16 @@ export function isProgressImage(image: {
   if (image.gallery_kind === 'inspiration') return false
   return Boolean(image.unit_session_id) || Boolean(image.alt_text?.startsWith('stage:'))
 }
+
+export const bitzKey = (item: { kind: string; id: string }) => item.kind + ':' + item.id
+
+// Bits saved since the last drag come first (newest first), then the dragged order.
+export function applyBitzOrder(items: BitzItem[], order: string[]) {
+  if (!order.length) return items
+  const position = new Map(order.map((key, index) => [key, index]))
+  const fresh = items.filter((item) => !position.has(bitzKey(item)))
+  const placed = items
+    .filter((item) => position.has(bitzKey(item)))
+    .sort((a, b) => position.get(bitzKey(a))! - position.get(bitzKey(b))!)
+  return [...fresh, ...placed]
+}

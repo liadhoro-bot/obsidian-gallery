@@ -652,6 +652,23 @@ export async function moveItem(kind: BitzKind, id: string, target: BitzTarget): 
   }
 }
 
+const ORDER_KEY = /^(picture|note|paints|link):[0-9a-f-]{36}$/
+
+// Saves the order the cards were dragged into (every card on screen, top first).
+export async function saveBitzOrder(keys: string[]): Promise<ActionResult<object>> {
+  try {
+    const { supabase, user } = await requireUser()
+    const itemKeys = [...new Set(keys.filter((key) => ORDER_KEY.test(key)))].slice(0, 1000)
+    const { error } = await supabase
+      .from('bitz_box_order')
+      .upsert({ user_id: user.id, item_keys: itemKeys, updated_at: new Date().toISOString() }, { onConflict: 'user_id' })
+    if (error) return { ok: false, error: error.message }
+    return { ok: true }
+  } catch (error) {
+    return failure(error)
+  }
+}
+
 export async function deleteItem(kind: BitzKind, id: string): Promise<ActionResult<object>> {
   try {
     const { supabase, user } = await requireUser()

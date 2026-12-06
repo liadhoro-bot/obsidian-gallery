@@ -3,6 +3,7 @@ import { getSupabaseImageUrl } from '../../utils/images/supabase-image'
 import {
   entityLinkColumns,
   toEntityLink,
+  applyBitzOrder,
   type BitzItem,
   type BitzPaint,
   type BitzPaintList,
@@ -173,8 +174,18 @@ export async function getBitzBoxItems(supabase: Supabase, userId: string): Promi
     ...((linksResult.error ? [] : linksResult.data ?? []) as EntityLinkRow[]).map(toEntityLink),
   ]
 
-  return items.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+  items.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+  return applyBitzOrder(items, await getBitzOrder(supabase, userId))
 }
+
+// The order people dragged the cards into: a list of "kind:id" keys.
+export async function getBitzOrder(supabase: Supabase, userId: string): Promise<string[]> {
+  const { data, error } = await supabase.from('bitz_box_order').select('item_keys').eq('user_id', userId).maybeSingle()
+  // Before the order migration runs the table is missing: newest first.
+  if (error) return []
+  return ((data?.item_keys as string[] | null) ?? []).filter((key) => typeof key === 'string')
+}
+
 
 // For the Projects page: the folder only shows up once something is in it.
 export async function getBitzBoxSummary(supabase: Supabase, userId: string) {
