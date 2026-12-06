@@ -150,9 +150,11 @@ export default async function proxy(request: NextRequest) {
     pathname === '/api/onboarding/terms-diagnostics' ||
     pathname === '/api/vault/paint-equivalencies' ||
     pathname === '/api/youtube-oembed' ||
-    // The news scheduler has no session; the route checks its own secret.
+    // Supabase Cron (news, session reminders) has no session; each route
+    // checks its own secret.
     pathname === '/api/news/ingest' ||
     pathname === '/api/news/digest' ||
+    pathname === '/api/sessions/reminders' ||
     // The daily ENGAGE run (Vercel Cron); the route checks CRON_SECRET.
     pathname === '/api/engage/dispatch' ||
     // Renders cards the caller already has on screen (public share pages

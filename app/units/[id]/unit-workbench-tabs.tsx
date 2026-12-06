@@ -25,6 +25,7 @@ import {
   updateUnitStatus,
 } from './actions'
 import { paintModeHref } from '../../paint-mode/paint-mode-href'
+import { describePushStatus, usePushNotifications } from '../../../lib/push/use-push-notifications'
 import { saveUnitNote } from '../../paint-mode/actions'
 import {
   capTimerSessionSeconds,
@@ -1697,7 +1698,9 @@ function ScheduleSessionDialog({ unit, existing, suggestedFocus, onClose, onSave
   const [error, setError] = useState<string | null>(null)
   const [notify, setNotify] = useState(existing?.notify ?? false)
   const [reminderHoursBefore, setReminderHoursBefore] = useState(existing?.reminderHoursBefore ?? 1)
-  const [reminderChannel, setReminderChannel] = useState<'push' | 'email'>(existing?.reminderChannel ?? 'email')
+  // Reminders are delivered as push; ticking "Notify me" asks for it if this
+  // device doesn't have it yet.
+  const push = usePushNotifications('session_reminder')
   const [dateKey, setDateKey] = useState(existing?.dateKey ?? todayKey)
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -1718,10 +1721,7 @@ function ScheduleSessionDialog({ unit, existing, suggestedFocus, onClose, onSave
     formData.set('focus', focus)
     formData.set('plannedMinutes', minutes)
     formData.set('notify', notify ? 'true' : 'false')
-    if (notify) {
-      formData.set('reminderHoursBefore', String(reminderHoursBefore))
-      formData.set('reminderChannel', reminderChannel)
-    }
+    if (notify) formData.set('reminderHoursBefore', String(reminderHoursBefore))
     setError(null)
     startSaving(async () => {
       try {
@@ -1740,7 +1740,7 @@ function ScheduleSessionDialog({ unit, existing, suggestedFocus, onClose, onSave
           notes: '',
           notify,
           reminderHoursBefore,
-          reminderChannel,
+          reminderChannel: 'push',
         })
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : 'Could not schedule this session.')
@@ -1759,7 +1759,16 @@ function ScheduleSessionDialog({ unit, existing, suggestedFocus, onClose, onSave
         </div>
         <label className={styles.field}>Focus<input name="focus" defaultValue={existing?.focus ?? suggestedFocus} placeholder="What will you work on?" disabled={saving} /></label>
         <label className={styles.checkField}>
-          <input type="checkbox" checked={notify} onChange={(event) => setNotify(event.target.checked)} disabled={saving} />
+          <input
+            type="checkbox"
+            checked={notify}
+            onChange={(event) => {
+              setNotify(event.target.checked)
+              // Straight from the tap, so the phone's permission box can show.
+              if (event.target.checked && push.status === 'off') void push.enable()
+            }}
+            disabled={saving}
+          />
           Notify me before this session
         </label>
         {notify ? (
@@ -1772,15 +1781,22 @@ function ScheduleSessionDialog({ unit, existing, suggestedFocus, onClose, onSave
                 ))}
               </select>
             </label>
-            <div className={styles.fieldRow}>
-              {(['push', 'email'] as const).map((channel) => (
-                <label key={channel} className={styles.checkField}>
-                  <input type="radio" name="reminder-channel" value={channel} checked={reminderChannel === channel} onChange={() => setReminderChannel(channel)} />
-                  {channel === 'push' ? 'Phone notification' : 'Email'}
-                </label>
-              ))}
-            </div>
-            <p className={styles.muted}>Reminder delivery is not available yet. These choices save your preference.</p>
+            <p className={styles.muted} role="status" aria-live="polite">
+              {push.busy
+                ? 'Waiting for your phone to allow notifications…'
+                : push.error
+                  ? push.error
+                  : push.status === 'on'
+                    ? "You'll get a notification on this device before the session starts."
+                    : push.status === 'off'
+                      ? 'Notifications are off on this device, so the reminder has nowhere to go yet.'
+                      : describePushStatus(push.status)}
+            </p>
+            {push.status === 'off' && !push.busy ? (
+              <button type="button" className={styles.secondaryButton} onClick={() => void push.enable()}>
+                Turn on notifications
+              </button>
+            ) : null}
           </fieldset>
         ) : null}
         {error ? <p role="alert" className={styles.error}>{error}</p> : null}

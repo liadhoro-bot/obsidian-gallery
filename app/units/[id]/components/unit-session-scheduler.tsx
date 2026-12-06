@@ -6,6 +6,7 @@ import {
   scheduleUnitSession,
   updateUnitScheduledSession,
 } from '../actions'
+import { describePushStatus, usePushNotifications } from '../../../../lib/push/use-push-notifications'
 
 export type SchedulerLoggedSession = {
   id: string
@@ -125,6 +126,7 @@ export default function UnitSessionScheduler({
   )
   const [focus, setFocus] = useState('Focused painting session')
   const [notify, setNotify] = useState(false)
+  const push = usePushNotifications('session_reminder')
   const [editingId, setEditingId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
@@ -442,11 +444,27 @@ export default function UnitSessionScheduler({
           <input
             type="checkbox"
             checked={notify}
-            onChange={(event) => setNotify(event.target.checked)}
+            onChange={(event) => {
+              setNotify(event.target.checked)
+              // Reminders are push; ask from the tap if this device has none.
+              if (event.target.checked && push.status === 'off') void push.enable()
+            }}
             className="h-4 w-4 accent-cyan-300"
           />
           Notify me before this session
         </label>
+        {notify ? (
+          <p className="text-xs text-white/55" role="status" aria-live="polite">
+            {push.busy
+              ? 'Waiting for your phone to allow notifications…'
+              : push.error ??
+                (push.status === 'on'
+                  ? "You'll get a notification on this device an hour before."
+                  : push.status === 'off'
+                    ? 'Notifications are off on this device. Untick and tick again to allow them.'
+                    : describePushStatus(push.status))}
+          </p>
+        ) : null}
 
         {error ? (
           <p className="rounded-xl border border-red-400/40 bg-red-500/10 p-3 text-sm text-red-200">

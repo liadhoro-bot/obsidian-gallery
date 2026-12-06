@@ -1933,6 +1933,9 @@ function getScheduledSessionInput(formData: FormData) {
   const notifyRaw = formData.get('notify')
   const notify = notifyRaw === 'on' || notifyRaw === 'true'
   const scheduledStartAt = new Date(scheduledStartAtRaw)
+  // Reminders go out as push (app/api/sessions/reminders).
+  const reminderHoursRaw = Math.round(Number(formData.get('reminderHoursBefore') || 1))
+  const reminderHoursBefore = [1, 2, 3, 6, 12, 24].includes(reminderHoursRaw) ? reminderHoursRaw : 1
   const plannedMinutesRaw = Number(formData.get('plannedMinutes') || 0)
   // Optional; stored in unit_scheduled_sessions.planned_minutes.
   const plannedMinutes =
@@ -1953,8 +1956,15 @@ function getScheduledSessionInput(formData: FormData) {
     scheduledStartAt,
     focus: focus || 'Focused painting session',
     notify,
+    reminderHoursBefore,
     plannedMinutes,
   }
+}
+
+// Before migration 20261204120000 there is no reminder_sent_at column; save
+// without it rather than failing.
+function isMissingReminderSentAt(error: { message?: string } | null) {
+  return Boolean(error?.message?.includes('reminder_sent_at'))
 }
 
 async function verifyUserOwnsUnit(
@@ -1983,7 +1993,7 @@ async function verifyUserOwnsUnit(
 export async function scheduleUnitSession(formData: FormData) {
   const supabase = await createClient()
   const user = await requireSessionUser(supabase)
-  const { unitId, scheduledStartAt, focus, notify, plannedMinutes } =
+  const { unitId, scheduledStartAt, focus, notify, reminderHoursBefore, plannedMinutes } =
     getScheduledSessionInput(formData)
 
   await verifyUserOwnsUnit(supabase, unitId, user.id)
@@ -1996,6 +2006,8 @@ export async function scheduleUnitSession(formData: FormData) {
       scheduled_start_at: scheduledStartAt.toISOString(),
       focus,
       notify,
+      reminder_hours_before: reminderHoursBefore,
+      reminder_channel: 'push',
       status: 'scheduled',
       ...(plannedMinutes ? { planned_minutes: plannedMinutes } : {}),
     })
@@ -2032,7 +2044,7 @@ export async function updateUnitScheduledSession(formData: FormData) {
   const supabase = await createClient()
   const user = await requireSessionUser(supabase)
   const scheduledSessionId = String(formData.get('scheduledSessionId') || '')
-  const { unitId, scheduledStartAt, focus, notify, plannedMinutes } =
+  const { unitId, scheduledStartAt, focus, notify, reminderHoursBefore, plannedMinutes } =
     getScheduledSessionInput(formData)
 
   if (!scheduledSessionId) {
@@ -2041,21 +2053,39 @@ export async function updateUnitScheduledSession(formData: FormData) {
 
   await verifyUserOwnsUnit(supabase, unitId, user.id)
 
-  const { data: session, error } = await supabase
+  const fields = {
+    scheduled_start_at: scheduledStartAt.toISOString(),
+    focus,
+    notify,
+    reminder_hours_before: reminderHoursBefore,
+    reminder_channel: 'push',
+    ...(plannedMinutes ? { planned_minutes: plannedMinutes } : {}),
+  }
+  const saveSession = (withReminderReset: boolean) =>
+    supabase
+      .from('unit_scheduled_sessions')
+      // A moved or re-enabled session gets its reminder again.
+      .update(withReminderReset ? { ...fields, reminder_sent_at: null } : fields)
+      .eq('id', scheduledSessionId)
+      .eq('unit_id', unitId)
+      .eq('user_id', user.id)
+      .select(
+        'id, unit_id, user_id, scheduled_start_at, focus, notify, status, created_at, updated_at'
+      )
+      .single()
+  // Remind again only when the time moved or the reminder was just turned on.
+  const { data: before } = await supabase
     .from('unit_scheduled_sessions')
-    .update({
-      scheduled_start_at: scheduledStartAt.toISOString(),
-      focus,
-      notify,
-      ...(plannedMinutes ? { planned_minutes: plannedMinutes } : {}),
-    })
+    .select('scheduled_start_at, notify')
     .eq('id', scheduledSessionId)
-    .eq('unit_id', unitId)
     .eq('user_id', user.id)
-    .select(
-      'id, unit_id, user_id, scheduled_start_at, focus, notify, status, created_at, updated_at'
-    )
-    .single()
+    .maybeSingle()
+  const remindAgain =
+    !before ||
+    new Date(before.scheduled_start_at).getTime() !== scheduledStartAt.getTime() ||
+    (notify && !before.notify)
+  let { data: session, error } = await saveSession(remindAgain)
+  if (remindAgain && isMissingReminderSentAt(error)) ({ data: session, error } = await saveSession(false))
 
   if (error) {
     throw new Error(
@@ -2064,6 +2094,7 @@ export async function updateUnitScheduledSession(formData: FormData) {
         : error.message
     )
   }
+  if (!session) throw new Error('Scheduled session not found')
 
   await captureServerEvent({
     distinctId: user.id,

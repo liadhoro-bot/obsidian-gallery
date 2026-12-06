@@ -120,6 +120,7 @@ type UnitV3ScheduledSessionRow = {
   notify: boolean
   status: string
   planned_minutes?: number | null
+  reminder_hours_before?: number | null
 }
 
 type UnitV3ProgressStepRow = {
@@ -511,6 +512,8 @@ async function getUnitV3PreviewUnit(id: string, userId: string) {
           focus: session.focus || 'Focused painting session',
           notes: '',
           notify: session.notify,
+          reminderHoursBefore: session.reminder_hours_before ?? 1,
+          reminderChannel: 'push' as const,
         })
       )
   const projectThemeRaw = unitThemeResult.data as ProjectThemeRaw | null
