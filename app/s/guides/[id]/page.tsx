@@ -68,7 +68,7 @@ export default async function SharedGuidePage({ params, searchParams }: SharedGu
 
   const { guide, deckDetails } = shared
   const resolved = resolveGuideCards(deckDetails, guide.cardLayout)
-  const entries = guideCardNodes(deckDetails, resolved, { id: guide.id, title: guide.title, description: guide.subtitle, image: shared.coverImageUrl ?? guide.image, isPublic: true })
+  const entries = guideCardNodes(deckDetails, resolved, { id: guide.id, title: guide.title, description: guide.subtitle, image: shared.coverImageUrl ?? guide.fullImage ?? guide.image, isPublic: true })
   const visible = resolved.filter(card => !card.hidden)
   const cards = visible.map(card => ({ key: guideCardKey(card), node: entries.get(guideCardKey(card)) }))
   const firstCard = visible.find(card => !isGuideOwnedCard(card) && card.groupId === query.deck)

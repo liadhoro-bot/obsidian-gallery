@@ -41,6 +41,8 @@ export type PaintModeGuide = {
   title: string
   subtitle: string
   image: string | null
+  // Full-resolution original for the guide's Cover card (image is a thumbnail).
+  coverImage: string | null
   cardCount: number | null
   cards: PaintModeGuideCards | null
 }
@@ -113,6 +115,7 @@ export function toPaintModeGuide(deck: GuidesV3DeckDetail): PaintModeGuide {
     title: deck.title,
     subtitle: deck.description,
     image: deck.image || null,
+    coverImage: deck.fullImage || deck.image || null,
     cardCount: deck.steps.length + (deck.coverPosition === null ? 0 : 1),
     cards: { decks: [deck], layout: null },
   }
@@ -124,6 +127,7 @@ export function toPaintModeGuideFile(guide: GuidesV3GuideFile): PaintModeGuide {
     title: guide.title,
     subtitle: guide.subtitle,
     image: guide.image || null,
+    coverImage: guide.fullImage || guide.image || null,
     cardCount: null,
     cards: null,
   }

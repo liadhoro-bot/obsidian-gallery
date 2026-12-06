@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { deckCardPaintRows, deckCardStepFields } from '../app/guides/deck-card-rows'
+import { deckCardPaintRows, deckCardStepFields, safePersistedImage } from '../app/guides/deck-card-rows'
 
 test('a direct card edit becomes the step columns the deck save writes', () => {
   assert.deepEqual(deckCardStepFields({
@@ -49,4 +49,13 @@ test('paint links keep the card order, skip empty slots and map catalog and cust
     { recipe_step_id: 'step-1', user_id: 'owner', paint_source: 'catalog', paint_catalog_id: 'bare-catalog-id', custom_paint_id: null, paint_order: 4, ratio_text: null },
   ])
   assert.deepEqual(deckCardPaintRows('step-1', 'owner', undefined), [])
+})
+
+test('a saved cover never keeps a thumbnail rendition as its source', () => {
+  const thumb = 'https://x.supabase.co/storage/v1/render/image/public/obsidian-images/u/cover.webp?width=112&height=112&quality=58&resize=cover'
+  const original = 'https://x.supabase.co/storage/v1/object/public/obsidian-images/u/cover.webp'
+  assert.equal(safePersistedImage(thumb), original)
+  assert.equal(safePersistedImage(original), original)
+  assert.equal(safePersistedImage('https://cdn.example/photo.jpg'), 'https://cdn.example/photo.jpg')
+  assert.equal(safePersistedImage('/onboarding/a.jpeg'), '/onboarding/a.jpeg')
 })

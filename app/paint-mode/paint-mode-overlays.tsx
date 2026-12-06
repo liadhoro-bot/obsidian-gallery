@@ -374,7 +374,7 @@ function guideViewerCards(guide: PaintModeGuide, { decks, layout }: PaintModeGui
     id: guide.id,
     title: guide.title,
     description: guide.subtitle,
-    image: guide.image,
+    image: guide.coverImage ?? guide.image,
   })
   return resolved
     .filter((card) => !card.hidden)

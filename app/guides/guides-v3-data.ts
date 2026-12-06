@@ -7,14 +7,18 @@ import { createServiceRoleClient } from '../../utils/supabase/service-role'
 import { selectCreatorCollection } from './shared/creator-collection'
 import { withoutNestedAutoGuides } from './shared/guide-listing'
 import { socialDeckIdOf } from './shared/guide-social-deck'
-import { getSupabaseImageUrl } from '../../utils/images/supabase-image'
+import { getOriginalSupabaseImageUrl, getSupabaseImageUrl } from '../../utils/images/supabase-image'
 import { createSharedReadClient } from './shared-read-client'
 
 export type GuidesV3GuideFile = {
   id: string
   title: string
   subtitle: string
+  // A 112px list thumbnail - never use it for a cover card or as editable
+  // state; use fullImage there.
   image: string
+  // The untransformed cover (guides.image_url, else the primary deck's).
+  fullImage?: string | null
   decks: number
   cards: number
   level: string
@@ -66,7 +70,9 @@ export type GuidesV3Deck = {
   cards: number
   paints: number
   usedIn: number
+  // A 112px list thumbnail - see fullImage for the original.
   image: string
+  fullImage?: string | null
   // The owner's chosen difficulty, persisted on recipes.difficulty. Null
   // for a deck whose creator never set one (or one created before this
   // field existed) - the editor falls back to an inferred value in that
@@ -611,6 +617,7 @@ function toDeck({
       recipe.image_url || imageByRecipeId.get(recipe.id),
       fallbackImage
     ),
+    fullImage: getOriginalSupabaseImageUrl(recipe.image_url || imageByRecipeId.get(recipe.id)) ?? null,
     difficulty: recipe.difficulty ?? null,
     saved,
     isOwner: recipe.user_id === userId,
@@ -661,6 +668,7 @@ function toGuideFile(
     image: guide.image_url
       ? getGuideDeckThumbnail(guide.image_url, fallbackImage)
       : primaryDeck.image,
+    fullImage: getOriginalSupabaseImageUrl(guide.image_url) || primaryDeck.fullImage || null,
     decks: memberDecks.filter((deck) => !deck.inlineGuideId || deck.inlineGuideId !== guide.id).length,
     cards: totalCards,
     level: guideDifficulty(guide.difficulty, totalCards),
@@ -1088,6 +1096,6 @@ export const getSharedGuideFile = cache(async (guideId: string) => {
   return {
     guide: toGuideFile(guide, memberDecks, memberRecipes[0], socialByRecipeId, ''),
     decks: memberDecks,
-    coverImageUrl: guide.image_url || memberRecipes[0].image_url || imageByRecipeId.get(memberRecipes[0].id) || null,
+    coverImageUrl: getOriginalSupabaseImageUrl(guide.image_url || memberRecipes[0].image_url || imageByRecipeId.get(memberRecipes[0].id)) || null,
   }
 })

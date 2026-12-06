@@ -2,6 +2,8 @@
 // Shared by the deck saves and the guide editor's single-card save, and kept
 // free of server-only imports so it can be unit tested.
 
+import { getOriginalSupabaseImageUrl } from '../../utils/images/supabase-image'
+
 export type CreateDeckCardInput = {
   // The saved recipe_steps id when editing an existing card; absent for new cards.
   id?: string
@@ -39,7 +41,9 @@ export function safePersistedImage(value: string | null | undefined) {
   const trimmed = value?.trim()
   if (!trimmed) return null
   if (trimmed.startsWith('/')) return trimmed
-  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) return trimmed
+  // Never persist a thumbnail rendition as the image itself - store the
+  // original object URL so covers keep full resolution.
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) return getOriginalSupabaseImageUrl(trimmed)
   return null
 }
 

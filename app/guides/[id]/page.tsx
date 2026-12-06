@@ -79,7 +79,9 @@ export default async function GuideDetailPage({
       (deck): deck is NonNullable<typeof deck> => Boolean(deck)
     ), guide.id)
     const primaryDeckDetail = resolvedDeckDetails.find((deck) => deck.id === deckIds[0])
-    const initialCoverImage = guide.image || primaryDeckDetail?.fullImage || primaryDeckDetail?.image
+    // Seed from the original, never the list thumbnail: saving writes this
+    // back to guides.image_url.
+    const initialCoverImage = guide.fullImage || primaryDeckDetail?.fullImage || guide.image || primaryDeckDetail?.image
 
     return (
       <main>
@@ -99,7 +101,7 @@ export default async function GuideDetailPage({
   if (resolvedSearchParams.view === '1') {
     const details = forGuide((await Promise.all((guide.deckIds ?? []).map(deckId => getGuidesV3DeckDetail(deckId, user.id)))).filter((deck): deck is NonNullable<typeof deck> => Boolean(deck)), guide.id)
     const resolved = resolveGuideCards(details, guide.cardLayout)
-    const entries = guideCardNodes(details, resolved, { id: guide.id, title: guide.title, description: guide.subtitle, image: guide.image })
+    const entries = guideCardNodes(details, resolved, { id: guide.id, title: guide.title, description: guide.subtitle, image: guide.fullImage ?? guide.image })
     const cards = resolved.filter(card => !card.hidden).map(card => ({ key: guideCardKey(card), node: entries.get(guideCardKey(card)) }))
     // ?at=<card id> opens the viewer on that card (e.g. a unit's workflow step).
     const atCard = resolvedSearchParams.at ? resolved.find(card => !card.hidden && card.cardId === resolvedSearchParams.at) : undefined
