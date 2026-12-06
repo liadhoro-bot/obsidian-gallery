@@ -13,6 +13,7 @@ import {
 } from '../../utils/images/gallery-upload'
 import { captureServerEvent } from '../../utils/analytics/server'
 import { checkPlanLimit } from '../../lib/plan/limits'
+import { getGroupProjectAccess } from '../../lib/group-projects/server'
 import { planLimitSearchParams, type PlanLimitHit } from '../../lib/plan/limit-types'
 
 const IMAGE_BUCKET = 'obsidian-images'
@@ -361,9 +362,19 @@ export async function createProjectsPageUnitAction(
     }
 
     if (!project) {
-      return {
-        ok: false,
-        error: 'Choose a project you own.',
+      // Members of a group project can add their own units to it while it's open.
+      const groupAccess = await getGroupProjectAccess(linkedProjectId, user.id)
+      if (!groupAccess) {
+        return {
+          ok: false,
+          error: 'Choose a project you own.',
+        }
+      }
+      if (groupAccess.status !== 'open') {
+        return {
+          ok: false,
+          error: 'That group project is closed to new units.',
+        }
       }
     }
   } else {

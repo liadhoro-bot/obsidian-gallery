@@ -28,6 +28,7 @@ type Props = {
   setFeaturedProjectImageAction: (formData: FormData) => Promise<void>
   deleteProjectImageAction: (formData: FormData) => Promise<void>
   reorderProjectImagesAction: (projectId: string, orderedAssetIds: string[]) => Promise<void>
+  topSlot?: React.ReactNode
 }
 
 function formatSessionDuration(seconds: number) {
@@ -53,9 +54,11 @@ export default function ProjectDetailsTab({
   setFeaturedProjectImageAction,
   deleteProjectImageAction,
   reorderProjectImagesAction,
+  topSlot,
 }: Props) {
   return (
     <div className={styles.detailsStack}>
+      {topSlot}
       <section className={styles.panel}>
         <p className={styles.eyebrow}>
           Description

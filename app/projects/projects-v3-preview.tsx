@@ -970,6 +970,7 @@ function ProjectFileCard({
           <div className="absolute inset-0 bg-gradient-to-b from-black/0 to-black/48" />
         </div>
         <div className="min-w-0 py-1">
+          {project.group ? <GroupBadge group={project.group} /> : null}
           <h2 className="line-clamp-2 text-lg font-black leading-tight text-white">
             {project.name}
           </h2>
@@ -986,6 +987,21 @@ function ProjectFileCard({
         </div>
       </div>
     </Link>
+  )
+}
+
+function GroupBadge({ group }: { group: NonNullable<PreviewProject['group']> }) {
+  return (
+    <p
+      className="mb-1.5 inline-flex max-w-full items-center gap-1.5 rounded-full border border-[#8a6424]/55 bg-[#ead6a6] px-2 py-0.5 text-[10px] font-black uppercase tracking-[0.08em] text-[#5c3f12]"
+      data-v3-projects-indicator="group-badge"
+    >
+      <span>Group</span>
+      <span className="truncate font-semibold normal-case tracking-normal text-[#3b2a12]">
+        {group.role === 'host' ? 'You host' : group.hostName} · {group.memberCount}{' '}
+        {group.memberCount === 1 ? 'member' : 'members'}
+      </span>
+    </p>
   )
 }
 
@@ -1015,6 +1031,7 @@ function ProjectGridCard({
         />
         <div className="absolute inset-0 bg-gradient-to-b from-black/0 via-black/22 to-black/86" />
         <div className="absolute bottom-3 left-3 right-3">
+          {project.group ? <GroupBadge group={project.group} /> : null}
           <h2 className="line-clamp-2 text-sm font-black leading-tight text-white">
             {project.name}
           </h2>

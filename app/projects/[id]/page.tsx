@@ -15,6 +15,15 @@ import {
 import NominateForContestCard from '../../../components/contests/nominate-for-contest-card'
 import { getEligibleContestsForSource } from '../../../lib/contests/queries'
 import { isCurrentUserAdmin } from '../../../lib/admin'
+import {
+  getActiveInvite,
+  getGroupProjectAccess,
+  getGroupProjectDetails,
+  getGroupProjectUnits,
+} from '../../../lib/group-projects/server'
+import { checkPlanLimit } from '../../../lib/plan/limits'
+import { planLimitSearchParams } from '../../../lib/plan/limit-types'
+import type { GroupProjectView } from './project-detail-client'
 import { hasV3PreviewSession } from '../../../lib/v3-preview-server'
 import { getEntityLinks, getProjectNotes } from '../../bitz-box/bitz-data'
 import { getFeatureGuidesForPage } from '../../components/feature-guide-data'
@@ -105,10 +114,25 @@ async function addUnit(formData: FormData) {
 
   if (!projectId || !name) return
 
-  const project = await getOwnedProject(supabase, projectId, user.id)
+  const [project, groupAccess] = await Promise.all([
+    getOwnedProject(supabase, projectId, user.id),
+    getGroupProjectAccess(projectId, user.id),
+  ])
 
-  if (!project) {
+  if (!project && !groupAccess) {
     throw new Error('Project not found')
+  }
+
+  // Group project members add their own units, which count toward their
+  // own unfinished-units limit like any other unit.
+  if (groupAccess) {
+    if (groupAccess.status !== 'open') {
+      throw new Error('This project is closed to new units.')
+    }
+    const unitLimit = await checkPlanLimit(supabase, user, 'unfinished_units')
+    if (unitLimit) {
+      redirect(`/projects/${projectId}?tab=units&preview=1&${planLimitSearchParams(unitLimit)}`)
+    }
   }
 
   const modelCount = Number(modelCountValue || '1')
@@ -1044,7 +1068,7 @@ export default async function ProjectDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>
-  searchParams: Promise<{ tab?: string; preview?: string }>
+  searchParams: Promise<{ tab?: string; preview?: string; joined?: string }>
 }) {
   const [{ id }, resolvedSearchParams] = await Promise.all([params, searchParams])
   const isPreview = await hasV3PreviewSession(resolvedSearchParams.preview)
@@ -1070,7 +1094,7 @@ export default async function ProjectDetailPage({
       ? resolvedSearchParams.tab
       : 'units'
 
-  const [data, featureGuides, canSeeContestNominationCard] = await Promise.all([
+  const [data, featureGuides, canSeeContestNominationCard, groupAccess] = await Promise.all([
     getProjectDetailData({
       projectId: id,
       userId: user.id,
@@ -1078,12 +1102,51 @@ export default async function ProjectDetailPage({
     }),
     getFeatureGuidesForPage('/projects/[id]', projectDetailFeatureGuides),
     isCurrentUserAdmin(user.id),
+    getGroupProjectAccess(id, user.id),
   ])
+
+  // Group projects: everyone's units, the invite link for the host, and the
+  // host's content (read-only) for members, who can't read the project rows.
+  let group: GroupProjectView | null = null
+  if (groupAccess) {
+    const isMember = groupAccess.role === 'member'
+    const [groupUnits, invite, memberDetails] = await Promise.all([
+      getGroupProjectUnits(groupAccess, user.id),
+      groupAccess.role === 'host' && activeTab === 'details'
+        ? getActiveInvite(id)
+        : Promise.resolve(null),
+      isMember ? getGroupProjectDetails(groupAccess) : Promise.resolve(null),
+    ])
+    group = {
+      role: groupAccess.role,
+      status: groupAccess.status,
+      hostName: groupAccess.hostName,
+      memberCount: groupAccess.memberCount,
+      inviteToken: invite?.token ?? null,
+      units: groupUnits,
+      justJoined: resolvedSearchParams.joined === '1',
+      memberDetails,
+    }
+
+    data.projectUnitCount = groupUnits.length
+    if (memberDetails) {
+      data.project = { ...memberDetails.project, theme: null } as typeof data.project
+      data.projectError = null
+      data.featuredProjectImage = memberDetails.coverImageUrl
+        ? {
+            id: 'group-cover',
+            image_url: memberDetails.coverImageUrl,
+            alt_text: memberDetails.project.name,
+            is_featured: true,
+          }
+        : null
+    }
+  }
 
   return (
     <main className={styles.projectDetailSilver}>
       <div className="flex flex-col">
-        {data.project && canSeeContestNominationCard ? (
+        {data.project && canSeeContestNominationCard && group?.role !== 'member' ? (
           <Suspense fallback={<ProjectContestCardSkeleton />}>
             <ProjectContestCard userId={user.id} projectId={id} />
           </Suspense>
@@ -1118,6 +1181,7 @@ export default async function ProjectDetailPage({
           reorderProjectImagesAction={reorderProjectImages}
           deleteProjectAction={deleteProject}
           featureGuides={featureGuides}
+          group={group}
         />
       </div>
     </main>

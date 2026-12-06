@@ -10,6 +10,15 @@ import V3PerfIndicator from '../../components/v3-perf-indicator'
 import ProjectDetailTabs from './project-detail-tabs'
 import ProjectDetailsTab from './project-details-tab'
 import ProjectUnitsTab from './project-units-tab'
+import GroupUnitsTab from './group-units-tab'
+import GroupProjectStrip from './group-project-strip'
+import GroupMemberDetails from './group-member-details'
+import type {
+  GroupProjectDetails,
+  GroupProjectUnit,
+  GroupRole,
+  GroupStatus,
+} from '../../../lib/group-projects/server'
 import DeleteProjectCard from './delete-project-card'
 import FeatureOnDashboardButton from '../../components/feature-on-dashboard-button'
 import { setProjectFeatured } from './actions'
@@ -61,6 +70,19 @@ type Props = {
   reorderProjectImagesAction: (projectId: string, orderedAssetIds: string[]) => Promise<void>
   deleteProjectAction: (formData: FormData) => Promise<void>
   featureGuides?: FeatureGuideEntry[]
+  group?: GroupProjectView | null
+}
+
+export type GroupProjectView = {
+  role: GroupRole
+  status: GroupStatus
+  hostName: string
+  memberCount: number
+  inviteToken: string | null
+  units: GroupProjectUnit[]
+  justJoined: boolean
+  /** Set for members only: the host's content, shown read-only. */
+  memberDetails: GroupProjectDetails | null
 }
 
 export type ProjectDetailTab = 'details' | 'units'
@@ -91,7 +113,9 @@ export default function ProjectDetailClient({
   reorderProjectImagesAction,
   deleteProjectAction,
   featureGuides = [],
+  group = null,
 }: Props) {
+  const isGroupMember = group?.role === 'member'
   const router = useRouter()
   const [isEditingHeader, setIsEditingHeader] = useState(false)
   const [isPending, startTransition] = useTransition()
@@ -149,26 +173,28 @@ export default function ProjectDetailClient({
               <span>?</span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => setIsEditingHeader((current) => !current)}
-              className={styles.secondaryButton}
-            >
-              <span>{isEditingHeader ? 'Close' : 'Edit'}</span>
-            </button>
+            {isGroupMember ? null : (
+              <button
+                type="button"
+                onClick={() => setIsEditingHeader((current) => !current)}
+                className={styles.secondaryButton}
+              >
+                <span>{isEditingHeader ? 'Close' : 'Edit'}</span>
+              </button>
+            )}
           </div>
         </div>
 
         <div className={`${styles.heroTitle} flex items-end justify-between gap-3`}>
           <div className="min-w-0">
             <p className={styles.eyebrow}>
-              Project Detail
+              {group ? 'Group Project' : 'Project Detail'}
             </p>
             <h1 data-feature-guide-target="projects.detail.page">
               {projectName}
             </h1>
           </div>
-          {project ? (
+          {project && !isGroupMember ? (
             <FeatureOnDashboardButton
               entityLabel="project"
               isFeatured={isProjectFeatured}
@@ -178,7 +204,7 @@ export default function ProjectDetailClient({
         </div>
       </div>
 
-      {isEditingHeader ? (
+      {isEditingHeader && !isGroupMember ? (
         <section className={`${styles.editPanel} mt-4`}>
           <form action={handleUpdateHeader}>
             <input type="hidden" name="projectId" value={projectId} />
@@ -248,8 +274,34 @@ export default function ProjectDetailClient({
         </pre>
       ) : null}
 
-      {activeTab === 'details' ? (
+      {activeTab === 'details' && group?.memberDetails ? (
+        <div className={styles.detailsStack}>
+          <GroupProjectStrip
+            projectId={projectId}
+            role={group.role}
+            status={group.status}
+            hostName={group.hostName}
+            memberCount={group.memberCount}
+            inviteToken={group.inviteToken}
+          />
+          <GroupMemberDetails details={group.memberDetails} unitCount={projectUnitCount} />
+        </div>
+      ) : null}
+
+      {activeTab === 'details' && !group?.memberDetails ? (
         <ProjectDetailsTab
+          topSlot={
+            group ? (
+              <GroupProjectStrip
+                projectId={projectId}
+                role={group.role}
+                status={group.status}
+                hostName={group.hostName}
+                memberCount={group.memberCount}
+                inviteToken={group.inviteToken}
+              />
+            ) : null
+          }
           project={project}
           projectTheme={projectTheme}
           projectId={projectId}
@@ -266,7 +318,18 @@ export default function ProjectDetailClient({
         />
       ) : null}
 
-      {activeTab === 'units' ? (
+      {activeTab === 'units' && group ? (
+        <GroupUnitsTab
+          units={group.units}
+          projectId={projectId}
+          role={group.role}
+          status={group.status}
+          justJoined={group.justJoined}
+          addUnitAction={addUnitAction}
+        />
+      ) : null}
+
+      {activeTab === 'units' && !group ? (
         <ProjectUnitsTab
           units={units}
           unitsError={unitsError}

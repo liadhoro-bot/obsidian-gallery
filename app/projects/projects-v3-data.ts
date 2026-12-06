@@ -1,4 +1,5 @@
 import { cache } from 'react'
+import { getGroupProjectsForUser } from '../../lib/group-projects/server'
 import { createClient } from '../../utils/supabase/server'
 import {
   getDashboardPaintingTableFeed,
@@ -13,6 +14,12 @@ export type ProjectsV3Project = {
   due?: string
   image: string
   palette: string[]
+  /** Set for group projects (hosted or joined). */
+  group?: {
+    role: 'host' | 'member'
+    hostName: string
+    memberCount: number
+  }
 }
 
 export type ProjectsV3Unit = {
@@ -175,6 +182,12 @@ export const getProjectsV3Payload = cache(async (userId: string) => {
     unitProjectIds.set(unitId, Array.from(new Set(ids)))
   }
 
+  const groupProjects = await getGroupProjectsForUser(userId, projectIds).catch((error) => {
+    console.error('[projects] group projects lookup failed', error)
+    return []
+  })
+  const groupById = new Map(groupProjects.map((project) => [project.id, project]))
+
   const units = feed.units.map((unit) => {
     const linkedProjectIds = unitProjectIds.get(unit.unit_id) ?? []
     const projectId = linkedProjectIds[0] ?? unfiledProjectId
@@ -196,7 +209,22 @@ export const getProjectsV3Payload = cache(async (userId: string) => {
     } satisfies ProjectsV3Unit
   })
 
-  const projects = projectRows.map((project) => {
+  // Joined group projects sit in the folder next to the user's own projects.
+  const ownedIds = new Set(projectIds)
+  const allProjectRows: ProjectRow[] = [
+    ...projectRows,
+    ...groupProjects
+      .filter((project) => !ownedIds.has(project.id))
+      .map((project) => ({
+        id: project.id,
+        name: project.name,
+        description: project.description,
+        created_at: '',
+      })),
+  ]
+
+  const projects = allProjectRows.map((project) => {
+    const group = groupById.get(project.id)
     const projectUnits = units.filter((unit) => unit.projectId === project.id)
     const nearestDeadline = projectUnits
       .map((unit) => unit.deadline)
@@ -207,10 +235,13 @@ export const getProjectsV3Payload = cache(async (userId: string) => {
       id: project.id,
       name: project.name || 'Untitled Project',
       description: project.description || 'No description yet.',
-      type: 'Project',
+      type: group ? 'Group Project' : 'Project',
       ...(nearestDeadline ? { due: nearestDeadline } : {}),
-      image: projectImageMap.get(project.id) || fallbackProjectImage,
+      image: projectImageMap.get(project.id) || group?.imageUrl || fallbackProjectImage,
       palette: getPalette(project.id),
+      ...(group
+        ? { group: { role: group.role, hostName: group.hostName, memberCount: group.memberCount } }
+        : {}),
     } satisfies ProjectsV3Project
   })
 
