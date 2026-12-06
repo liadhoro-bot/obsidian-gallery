@@ -1,0 +1,75 @@
+.frame {
+  display: grid;
+  min-height: 70dvh;
+  place-items: center;
+  padding: var(--og-space-4);
+}
+
+.card {
+  display: grid;
+  justify-items: center;
+  gap: var(--og-space-3);
+  width: min(100%, 340px);
+  padding: var(--og-space-5) var(--og-space-4);
+  border: 1px solid color-mix(in srgb, var(--og-brass-700) 70%, var(--og-ink-950));
+  border-radius: var(--og-radius-s);
+  background: var(--og-material-paper-card);
+  color: var(--og-ink-950);
+  box-shadow: var(--og-shadow-control-built);
+  text-align: center;
+}
+
+.heading {
+  margin: 0;
+  font-family: var(--og-font-display);
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.body {
+  margin: 0;
+}
+
+.actions {
+  display: grid;
+  justify-items: center;
+  gap: var(--og-space-2);
+}
+
+.button {
+  min-height: 44px;
+  padding: 0 var(--og-space-4);
+  border: 1px solid color-mix(in srgb, var(--og-brass-700) 84%, var(--og-ink-950));
+  border-radius: var(--og-radius-round);
+  background-color: var(--og-walnut-950);
+  background-image: var(--og-material-ebonized-control);
+  color: var(--og-paper-50);
+  font: inherit;
+  font-weight: 700;
+}
+
+.textLink {
+  color: var(--og-ink-950);
+  font-weight: 700;
+}
+
+.spinner {
+  width: 28px;
+  height: 28px;
+  border: 3px solid color-mix(in srgb, var(--og-brass-700) 30%, transparent);
+  border-top-color: var(--og-brass-700);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 2.4s;
+  }
+}

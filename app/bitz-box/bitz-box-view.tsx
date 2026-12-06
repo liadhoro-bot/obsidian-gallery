@@ -252,17 +252,40 @@ function CardContent({ item, cover, onEdit }: { item: BitzItem; cover?: string; 
   )
 }
 
-export default function BitzBoxView({ items }: { items: BitzItem[] }) {
+type SharedArrival = { kind: 'link' | 'note'; again: boolean }
+
+function sharedMessage(shared: SharedArrival | null) {
+  if (!shared) return null
+  const what = shared.kind === 'note' ? 'Note' : 'Link'
+  return shared.again ? `${what} was already in The Bitz Box.` : `${what} saved to The Bitz Box.`
+}
+
+export default function BitzBoxView({
+  items,
+  shared = null,
+}: {
+  items: BitzItem[]
+  // Set when the box was opened from another app's share sheet (Android).
+  shared?: SharedArrival | null
+}) {
   const router = useRouter()
   const [filter, setFilter] = useState<Filter>('all')
   const [gone, setGone] = useState<Set<string>>(() => new Set())
   const [quickSaveOpen, setQuickSaveOpen] = useState(false)
   const [filing, setFiling] = useState<BitzItem | null>(null)
-  const [toast, setToast] = useState<string | null>(null)
+  const [toast, setToast] = useState<string | null>(() => sharedMessage(shared))
   const [covers, setCovers] = useState<Record<string, string>>({})
   const [menuFor, setMenuFor] = useState<string | null>(null)
   const [editing, setEditing] = useState<BitzNote | BitzPaintList | null>(null)
   const [toastLink, setToastLink] = useState<string | null>(null)
+
+  // After a share, drop ?shared from the address so a reload doesn't say it again.
+  useEffect(() => {
+    if (!shared) return
+    window.history.replaceState(window.history.state, '', '/bitz-box' + (window.location.search.includes('preview=1') ? '?preview=1' : ''))
+    const timer = window.setTimeout(() => setToast(null), 3600)
+    return () => window.clearTimeout(timer)
+  }, [shared])
   const refreshed = useRef<Set<string>>(new Set())
   // The order after a drag, kept here so it holds while the page refreshes.
   const [order, setOrder] = useState<string[] | null>(null)

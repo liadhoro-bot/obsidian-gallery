@@ -330,6 +330,60 @@ export async function saveBitzNote(text: string): Promise<ActionResult> {
   }
 }
 
+// Something shared to the app from another app's share sheet (Android).
+// Apps put the link in url, text or even title ("Watch this: https://…"),
+// so the first link found wins; shared text with no link becomes a note.
+export async function saveSharedToBitz(shared: {
+  url?: string | null
+  text?: string | null
+  title?: string | null
+}): Promise<ActionResult<{ id: string; kind: 'link' | 'note'; duplicate: boolean }>> {
+  try {
+    const { supabase, user } = await requireUser()
+    const fields = [shared.url, shared.text, shared.title].map((value) => (typeof value === 'string' ? value.slice(0, 4000) : ''))
+    const url = fields.map((value) => normalizeLinkUrl(value)).find(Boolean) ?? null
+
+    if (!url) {
+      const [, text, title] = fields.map((value) => value.trim())
+      const body = cleanText(title && text && title !== text ? `${title}\n${text}` : text || title, MAX_NOTE_LENGTH)
+      if (!body) return { ok: false, error: 'Nothing came through to save.' }
+      const saved = await saveBitzNote(body)
+      return saved.ok ? { ok: true, id: saved.id, kind: 'note', duplicate: false } : saved
+    }
+
+    // A second tap (or a reload of the share page) must not save it twice.
+    const since = new Date(Date.now() - 10 * 60 * 1000).toISOString()
+    const { data: recent } = await supabase
+      .from('entity_links')
+      .select('id')
+      .eq('user_id', user.id)
+      .eq('entity_type', 'bitz_box')
+      .eq('url', url)
+      .gte('created_at', since)
+      .limit(1)
+      .maybeSingle()
+    if (recent) return { ok: true, id: recent.id as string, kind: 'link', duplicate: true }
+
+    const preview = await getLinkPreview(url)
+    const sharedTitle = cleanText(fields[2], 300)
+    const { id } = await insertLink(supabase, user.id, { type: 'bitz_box', id: user.id }, {
+      url,
+      title: preview?.title ?? (sharedTitle && !normalizeLinkUrl(sharedTitle) ? sharedTitle : null),
+      authorName: preview?.authorName,
+      thumbnailUrl: preview?.thumbnailUrl,
+    })
+    await captureServerEvent({
+      distinctId: user.id,
+      event: 'quick_save_created',
+      properties: { kind: 'link', provider: detectProvider(url), link_kind: detectLinkKind(url), source: 'share_target' },
+    })
+    revalidateAll()
+    return { ok: true, id, kind: 'link', duplicate: false }
+  } catch (error) {
+    return failure(error)
+  }
+}
+
 export async function saveBitzPaints(paints: BitzPaint[], name?: string | null): Promise<ActionResult> {
   try {
     const { supabase, user } = await requireUser()

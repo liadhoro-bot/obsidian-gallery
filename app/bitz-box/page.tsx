@@ -8,11 +8,13 @@ export const metadata: Metadata = {
   title: 'The Bitz Box',
 }
 
-export default async function BitzBoxPage() {
+export default async function BitzBoxPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const { shared, again } = await searchParams
   const supabase = await createClient()
   const user = await getSessionUser(supabase)
   if (!user) redirect(`/login?next=${encodeURIComponent('/bitz-box')}`)
 
   const items = await getBitzBoxItems(supabase, user.id)
-  return <BitzBoxView items={items} />
+  const sharedKind = shared === 'link' || shared === 'note' ? shared : null
+  return <BitzBoxView items={items} shared={sharedKind ? { kind: sharedKind, again: again === '1' } : null} />
 }

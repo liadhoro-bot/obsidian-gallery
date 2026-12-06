@@ -19,6 +19,13 @@ export default function manifest(): ObsidianManifest {
     background_color: '#071015',
     theme_color: '#071015',
     categories: ['productivity', 'lifestyle'],
+    // Puts the installed app in Android's share sheet: a shared video or link
+    // lands straight in The Bitz Box.
+    share_target: {
+      action: '/bitz-box/share',
+      method: 'GET',
+      params: { title: 'title', text: 'text', url: 'url' },
+    },
     icons: [
       {
         src: '/icon-192.png',
