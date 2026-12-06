@@ -3,6 +3,8 @@
 import Image from 'next/image'
 import { useState, useTransition } from 'react'
 import PrefetchLink from '../../components/prefetch-link'
+import UnitListView from '../../../components/units/unit-list-view'
+import UnitTile from '../../../components/units/unit-tile'
 import ProjectAddUnitTab from './project-add-unit-tab'
 import { hideGroupEntryAction } from './group-actions'
 import type { GroupProjectUnit, GroupRole, GroupStatus } from '../../../lib/group-projects/server'
@@ -49,23 +51,8 @@ export default function GroupUnitsTab({
     })
   }
 
-  return (
-    <section className={`${styles.unitViewSection} mt-3`} data-feature-guide-target="projects.detail.units">
-      <div className="mb-5 flex items-center justify-between gap-3">
-        <h2 className="text-xl">Project Units</h2>
-        {canAdd ? (
-          <button
-            type="button"
-            onClick={() => setShowAddUnit((current) => !current)}
-            className={`${styles.iconControl} tap-press tap-target shrink-0`}
-            aria-label={showAddUnit ? 'Close add unit form' : 'Add unit'}
-            title={showAddUnit ? 'Close' : 'Add unit'}
-          >
-            <span>{showAddUnit ? '×' : '+'}</span>
-          </button>
-        ) : null}
-      </div>
-
+  const headerExtras = (
+    <>
       {justJoined ? (
         <p className="mb-4 rounded-[8px] border border-[color:var(--og-brass-500)]/40 bg-[color:var(--og-brass-500)]/10 p-3 text-sm">
           You joined the project. Add your unit below; everyone in the project will see it.
@@ -91,23 +78,92 @@ export default function GroupUnitsTab({
       {visible.length === 0 && !showAddUnit ? (
         <p className="mt-4 text-[color:var(--og-text-secondary)]">No units yet.</p>
       ) : null}
+    </>
+  )
 
+  const hrefFor = (unit: GroupProjectUnit) =>
+    unit.isMine ? `/units/${unit.id}?preview=1` : `/projects/${projectId}/entries/${unit.id}?preview=1`
+  const removeFor = (unit: GroupProjectUnit) =>
+    role === 'host' && !unit.isMine && !isPending ? () => hide(unit) : undefined
+
+  // Your units first, then everyone else's, in either layout.
+  function renderSections(renderGroup: (group: GroupProjectUnit[]) => React.ReactNode) {
+    return (
       <div className="space-y-3">
         {mine.length > 0 && others.length > 0 ? <p className={styles.eyebrow}>Your units</p> : null}
-        {mine.map((unit) => (
-          <UnitRow key={unit.id} unit={unit} href={`/units/${unit.id}?preview=1`} />
-        ))}
-
+        {mine.length > 0 ? renderGroup(mine) : null}
         {others.length > 0 ? <p className={`${styles.eyebrow} pt-2`}>Everyone&apos;s units</p> : null}
-        {others.map((unit) => (
-          <UnitRow
-            key={unit.id}
-            unit={unit}
-            href={`/projects/${projectId}/entries/${unit.id}?preview=1`}
-            onRemove={role === 'host' && !isPending ? () => hide(unit) : undefined}
-          />
-        ))}
+        {others.length > 0 ? renderGroup(others) : null}
       </div>
+    )
+  }
+
+  return (
+    <section className={`${styles.unitViewSection} mt-3`} data-feature-guide-target="projects.detail.units">
+      <UnitListView
+        units={visible.map((unit) => ({ id: unit.id, name: unit.name, imageUrl: unit.imageUrl }))}
+        surface="group_project_units"
+        emptyMessage="No units yet."
+        renderCards={() =>
+          renderSections((group) =>
+            group.map((unit) => (
+              <UnitRow key={unit.id} unit={unit} href={hrefFor(unit)} onRemove={removeFor(unit)} />
+            ))
+          )
+        }
+        renderTiles={() =>
+          renderSections((group) => (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {group.map((unit) => {
+                const onRemove = removeFor(unit)
+                return (
+                  <UnitTile
+                    key={unit.id}
+                    unit={{
+                      id: unit.id,
+                      name: unit.name,
+                      imageUrl: unit.imageUrl,
+                      href: hrefFor(unit),
+                      subtitle: unit.isMine ? 'You' : unit.ownerName,
+                      action: onRemove ? (
+                        <button
+                          type="button"
+                          onClick={onRemove}
+                          className="rounded-full border border-white/15 bg-black/60 px-2.5 py-1 text-[11px] font-bold text-white/80"
+                        >
+                          Remove
+                        </button>
+                      ) : undefined,
+                    }}
+                  />
+                )
+              })}
+            </div>
+          ))
+        }
+        header={(toggle) => (
+          <>
+            <div className="mb-5 flex items-center justify-between gap-3">
+              <h2 className="text-xl">Project Units</h2>
+              <div className="flex shrink-0 items-center gap-2">
+                {visible.length > 0 ? toggle : null}
+                {canAdd ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowAddUnit((current) => !current)}
+                    className={`${styles.iconControl} tap-press tap-target shrink-0`}
+                    aria-label={showAddUnit ? 'Close add unit form' : 'Add unit'}
+                    title={showAddUnit ? 'Close' : 'Add unit'}
+                  >
+                    <span>{showAddUnit ? '×' : '+'}</span>
+                  </button>
+                ) : null}
+              </div>
+            </div>
+            {headerExtras}
+          </>
+        )}
+      />
     </section>
   )
 }

@@ -12,6 +12,8 @@ const STORAGE_KEY = 'og_unit_view_mode'
 type UnitListViewProps = {
   units: UnitTileData[]
   renderCards: () => ReactNode
+  /** Replaces the plain tile grid, e.g. to split it into sections. */
+  renderTiles?: () => ReactNode
   surface: string
   header?: (toggle: ReactNode) => ReactNode
   emptyMessage?: string
@@ -26,6 +28,7 @@ function isDisplayMode(value: string | null): value is DisplayMode {
 export default function UnitListView({
   units,
   renderCards,
+  renderTiles,
   surface,
   header,
   emptyMessage = 'No units yet.',
@@ -67,6 +70,8 @@ export default function UnitListView({
 
       {mode === 'cards' ? (
         renderCards()
+      ) : renderTiles ? (
+        renderTiles()
       ) : units.length > 0 ? (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {units.map((unit) => (

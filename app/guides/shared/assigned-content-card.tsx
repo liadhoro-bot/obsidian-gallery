@@ -5,6 +5,7 @@ import Link from '@/app/components/navigation-feedback/navigation-link'
 import { useEffect, useState, useTransition } from 'react'
 import { createPortal } from 'react-dom'
 import {
+  getGroupProjectAssignedContent,
   getTargetAssignmentLibrary,
   setTargetAssignments,
   type AssignableContent,
@@ -17,7 +18,8 @@ import ViewCardsLink from './view-cards-link'
 import GuideSocialActions from './guide-social-actions'
 import { GuideCardSummary } from './discover-guide-list'
 
-export default function AssignedContentCard({ targetType, targetId }: { targetType: AssignmentTargetType; targetId: string }) {
+// readOnly: a group project member's view of the guides the host assigned.
+export default function AssignedContentCard({ targetType, targetId, readOnly = false }: { targetType: AssignmentTargetType; targetId: string; readOnly?: boolean }) {
   const isProject = targetType === 'project'
   const [assigned, setAssigned] = useState<AssignableContent[]>([])
   const [choices, setChoices] = useState<AssignableContent[]>([])
@@ -31,6 +33,10 @@ export default function AssignedContentCard({ targetType, targetId }: { targetTy
     startTransition(async () => {
       setError(null)
       try {
+        if (readOnly) {
+          setAssigned(await getGroupProjectAssignedContent(targetId))
+          return
+        }
         const data = await getTargetAssignmentLibrary(targetType, targetId)
         setAssigned(data.assigned)
         setChoices(data.choices)
@@ -65,10 +71,10 @@ export default function AssignedContentCard({ targetType, targetId }: { targetTy
       <div className="flex items-center justify-between px-4 py-4">
         <div>
           <p className={isProject ? projectStyles.eyebrow : 'text-[10px] font-black uppercase tracking-[0.24em] text-white/35'}>Guides</p>
-          <p className={`mt-1 text-xs ${isProject ? '' : 'text-white/45'}`}>{assigned.length} assigned to this {targetType}</p>
+          <p className={`mt-1 text-xs ${isProject ? '' : 'text-white/45'}`}>{readOnly ? `${assigned.length} from the host` : `${assigned.length} assigned to this ${targetType}`}</p>
         </div>
         <div className="flex items-center gap-2">
-          <button type="button" onClick={() => load(true)} disabled={pending} className={isProject ? `${projectStyles.primaryButton} min-h-9 px-4 text-xs font-black disabled:opacity-45` : 'rounded-full px-3 py-2 text-xs font-black text-cyan-300 transition hover:bg-cyan-300/10 disabled:opacity-45'}>Add</button>
+          {readOnly ? null : <button type="button" onClick={() => load(true)} disabled={pending} className={isProject ? `${projectStyles.primaryButton} min-h-9 px-4 text-xs font-black disabled:opacity-45` : 'rounded-full px-3 py-2 text-xs font-black text-cyan-300 transition hover:bg-cyan-300/10 disabled:opacity-45'}>Add</button>}
           <button type="button" onClick={() => setExpanded((current) => !current)} aria-expanded={expanded} aria-label={expanded ? 'Hide assigned guides' : 'Show assigned guides'} className={`${editorStyles.editButton} !min-h-9 !min-w-0 !px-3`}><span aria-hidden="true">{expanded ? '▴' : '▾'}</span>{expanded ? 'Hide' : 'Show'}</button>
         </div>
       </div>

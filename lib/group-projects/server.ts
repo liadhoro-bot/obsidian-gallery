@@ -2,6 +2,7 @@ import 'server-only'
 
 import { randomBytes } from 'crypto'
 import { createServiceRoleClient } from '../../utils/supabase/service-role'
+import { isProgressImage } from '../../app/bitz-box/bitz-types'
 
 // Group projects: one project shared by a host and the members who joined it
 // through an invite link. Units stay owned by their painter; members can only
@@ -334,7 +335,7 @@ export async function getGroupEntryDetail(
 export type GroupProjectDetails = {
   project: { id: string; name: string | null; description: string | null }
   coverImageUrl: string | null
-  images: Array<{ id: string; url: string; alt: string | null }>
+  images: Array<{ id: string; url: string; alt: string | null; progress: boolean }>
   notes: Array<{ id: string; body: string; created_at: string }>
   palette: { name: string | null; paints: Array<{ name: string; hex: string | null }> } | null
 }
@@ -357,7 +358,7 @@ export async function getGroupProjectDetails(access: GroupProjectAccess): Promis
   const [imagesResult, notesResult, themeResult] = await Promise.all([
     db
       .from('image_assets')
-      .select('id, image_url, alt_text, is_featured, sort_order, created_at')
+      .select('id, image_url, alt_text, is_featured, sort_order, created_at, gallery_kind, unit_session_id')
       .eq('entity_type', 'project')
       .eq('entity_id', access.projectId)
       .eq('user_id', access.hostId)
@@ -391,6 +392,8 @@ export async function getGroupProjectDetails(access: GroupProjectAccess): Promis
     image_url: string
     alt_text: string | null
     is_featured: boolean | null
+    gallery_kind: string | null
+    unit_session_id: string | null
   }>
   const cover = images.find((image) => image.is_featured) ?? images[0] ?? null
 
@@ -420,7 +423,12 @@ export async function getGroupProjectDetails(access: GroupProjectAccess): Promis
   return {
     project: { id: row.id, name: row.name, description: row.description },
     coverImageUrl: cover?.image_url ?? null,
-    images: images.map((image) => ({ id: image.id, url: image.image_url, alt: image.alt_text })),
+    images: images.map((image) => ({
+      id: image.id,
+      url: image.image_url,
+      alt: image.alt_text,
+      progress: isProgressImage(image),
+    })),
     notes: (notesResult.data ?? []) as Array<{ id: string; body: string; created_at: string }>,
     palette,
   }

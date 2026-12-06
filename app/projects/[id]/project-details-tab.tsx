@@ -28,7 +28,8 @@ type Props = {
   setFeaturedProjectImageAction: (formData: FormData) => Promise<void>
   deleteProjectImageAction: (formData: FormData) => Promise<void>
   reorderProjectImagesAction: (projectId: string, orderedAssetIds: string[]) => Promise<void>
-  topSlot?: React.ReactNode
+  /** Extra rows inside the Project Data card (a group project's host and members). */
+  dataSlot?: React.ReactNode
 }
 
 function formatSessionDuration(seconds: number) {
@@ -54,11 +55,10 @@ export default function ProjectDetailsTab({
   setFeaturedProjectImageAction,
   deleteProjectImageAction,
   reorderProjectImagesAction,
-  topSlot,
+  dataSlot,
 }: Props) {
   return (
     <div className={styles.detailsStack}>
-      {topSlot}
       <section className={styles.panel}>
         <p className={styles.eyebrow}>
           Description
@@ -91,6 +91,7 @@ export default function ProjectDetailsTab({
             </p>
           </div>
         </div>
+        {dataSlot}
       </section>
 
       <ProjectPaletteCard theme={projectTheme} projectId={projectId} />

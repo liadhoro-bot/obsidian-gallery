@@ -3,6 +3,8 @@
 import { revalidatePath } from 'next/cache'
 import { createClient, getSessionUser } from '../../utils/supabase/server'
 import { getGuideFilesByIds, getGuidesV3Payload } from './guides-v3-data'
+import { getGroupProjectAccess } from '../../lib/group-projects/server'
+import { createServiceRoleClient } from '../../utils/supabase/service-role'
 
 export type AssignableContentType = 'guide' | 'deck'
 export type AssignmentTargetType = 'project' | 'unit'
@@ -178,6 +180,26 @@ export async function getTargetAssignmentLibrary(
     ...Array.from(deckMap.values()).map((deck) => ({ id: deck.id, type: 'deck' as const, title: deck.title, subtitle: deck.description || deck.category, image: deck.image, cards: deck.cards, paints: deck.paints, assigned: selected.has(`deck:${deck.id}`), recipeId: deck.id, likeCount: deck.likeCount ?? 0, saveCount: deck.saveCount ?? 0, viewerHasLiked: deck.viewerHasLiked ?? false, viewerHasSaved: deck.viewerHasSaved ?? false, isOwner: deck.isOwner })),
   ]
   return { choices, assigned: choices.filter((choice) => choice.assigned) }
+}
+
+// Guides the host assigned to a group project, for a member's read-only card.
+// Only guides the member can read (public ones) are listed.
+export async function getGroupProjectAssignedContent(projectId: string): Promise<AssignableContent[]> {
+  const { user } = await session()
+  const access = await getGroupProjectAccess(projectId, user.id)
+  if (!access) throw new Error('Project not found')
+  const { data, error } = await createServiceRoleClient()
+    .from('content_assignments')
+    .select('content_type, guide_id')
+    .eq('user_id', access.hostId)
+    .eq('target_type', 'project')
+    .eq('project_id', projectId)
+  if (error) throw new Error(error.message)
+  const guideIds = (data ?? [])
+    .filter((row) => row.content_type === 'guide' && row.guide_id)
+    .map((row) => row.guide_id as string)
+  const { guides } = await getGuideFilesByIds(user.id, guideIds)
+  return guides.map((guide) => ({ id: guide.id, type: 'guide' as const, title: guide.title, subtitle: guide.subtitle, image: guide.image, cards: guide.cards, paints: guide.palette.length, assigned: true, recipeId: guide.deckId ?? '', likeCount: guide.likeCount, saveCount: guide.saveCount, viewerHasLiked: guide.viewerHasLiked, viewerHasSaved: guide.viewerHasSaved, isOwner: guide.isOwner, creator: guide.creator }))
 }
 
 export async function setTargetAssignments(input: {

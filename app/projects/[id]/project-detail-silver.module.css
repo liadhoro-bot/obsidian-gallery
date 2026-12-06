@@ -557,3 +557,22 @@
   background-image: var(--og-material-paper-card);
   color: var(--og-text-primary);
 }
+
+/* Group project: host / members / status, smaller than the main metrics. */
+.metricCompactGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--og-space-2);
+  margin-block-start: var(--og-space-3);
+}
+
+.metricCompactGrid .metric {
+  padding: 6px 10px;
+}
+
+.metricCompactGrid .metric p:last-child {
+  margin-block-start: 2px;
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 700;
+}

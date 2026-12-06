@@ -9,6 +9,10 @@ export type UnitTileData = {
   name: string
   imageUrl?: string | null
   action?: ReactNode
+  /** Defaults to the unit page. */
+  href?: string
+  /** A small line under the name, e.g. who painted it. */
+  subtitle?: string
 }
 
 export default function UnitTile({ unit }: { unit: UnitTileData }) {
@@ -35,6 +39,7 @@ export default function UnitTile({ unit }: { unit: UnitTileData }) {
       <h3 className="line-clamp-2 min-h-10 text-sm font-semibold leading-5 text-white">
         {unit.name}
       </h3>
+      {unit.subtitle ? <p className="mt-1 truncate text-xs text-white/60">{unit.subtitle}</p> : null}
       {unit.action ? <div className="relative z-20 mt-2">{unit.action}</div> : null}
     </div>
   )
@@ -43,7 +48,7 @@ export default function UnitTile({ unit }: { unit: UnitTileData }) {
     return (
       <div className="tap-card group relative overflow-hidden rounded-2xl border border-white/10 bg-white/[0.05] hover:border-cyan-400/70 hover:bg-white/[0.08]">
         <PrefetchLink
-          href={`/units/${unit.id}`}
+          href={unit.href ?? `/units/${unit.id}`}
           className="absolute inset-0 z-10"
           aria-label={`Open ${unit.name}`}
         >
@@ -57,7 +62,7 @@ export default function UnitTile({ unit }: { unit: UnitTileData }) {
 
   return (
     <PrefetchLink
-      href={`/units/${unit.id}`}
+      href={unit.href ?? `/units/${unit.id}`}
       className="tap-card group block overflow-hidden rounded-2xl border border-white/10 bg-white/[0.05] hover:border-cyan-400/70 hover:bg-white/[0.08]"
     >
       {image}

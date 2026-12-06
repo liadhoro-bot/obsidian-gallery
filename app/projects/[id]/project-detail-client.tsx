@@ -11,7 +11,8 @@ import ProjectDetailTabs from './project-detail-tabs'
 import ProjectDetailsTab from './project-details-tab'
 import ProjectUnitsTab from './project-units-tab'
 import GroupUnitsTab from './group-units-tab'
-import GroupProjectStrip from './group-project-strip'
+import GroupProjectMenu from './group-project-menu'
+import GroupDataRow from './group-data-row'
 import GroupMemberDetails from './group-member-details'
 import type {
   GroupProjectDetails,
@@ -173,6 +174,15 @@ export default function ProjectDetailClient({
               <span>?</span>
             </button>
 
+            {group ? (
+              <GroupProjectMenu
+                projectId={projectId}
+                role={group.role}
+                status={group.status}
+                inviteToken={group.inviteToken}
+              />
+            ) : null}
+
             {isGroupMember ? null : (
               <button
                 type="button"
@@ -276,29 +286,31 @@ export default function ProjectDetailClient({
 
       {activeTab === 'details' && group?.memberDetails ? (
         <div className={styles.detailsStack}>
-          <GroupProjectStrip
+          <GroupMemberDetails
             projectId={projectId}
-            role={group.role}
-            status={group.status}
-            hostName={group.hostName}
-            memberCount={group.memberCount}
-            inviteToken={group.inviteToken}
+            details={group.memberDetails}
+            unitCount={projectUnitCount}
+            dataSlot={
+              <GroupDataRow
+                role={group.role}
+                hostName={group.hostName}
+                memberCount={group.memberCount}
+                status={group.status}
+              />
+            }
           />
-          <GroupMemberDetails details={group.memberDetails} unitCount={projectUnitCount} />
         </div>
       ) : null}
 
       {activeTab === 'details' && !group?.memberDetails ? (
         <ProjectDetailsTab
-          topSlot={
+          dataSlot={
             group ? (
-              <GroupProjectStrip
-                projectId={projectId}
+              <GroupDataRow
                 role={group.role}
-                status={group.status}
                 hostName={group.hostName}
                 memberCount={group.memberCount}
-                inviteToken={group.inviteToken}
+                status={group.status}
               />
             ) : null
           }
