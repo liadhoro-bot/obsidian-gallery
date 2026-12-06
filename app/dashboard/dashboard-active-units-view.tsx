@@ -16,7 +16,6 @@ import V3PerfIndicator from '../components/v3-perf-indicator'
 import AppHamburgerMenu from '../components/app-hamburger-menu'
 import { findVisibleFeatureGuideIndex } from '../components/feature-guide-navigation'
 import PrefetchLink from '../components/prefetch-link'
-import DashboardQuickActionStartButton from './dashboard-quick-action-start-button'
 import DashboardResumeButton from './dashboard-resume-button'
 import { setDashboardNextActionDone } from './actions'
 import type { DashboardFeatureGuide } from './feature-guide-types'
@@ -31,6 +30,7 @@ import { LoadingPanels } from '../components/navigation-feedback/loading-surface
 import { WorkbenchShell } from '@/src/components/v3/composition/workbench-shell'
 import { clearDashboardReturn, rememberDashboardReturn } from './dashboard-return-store'
 import RecommendedActionCard, { type RecommendedActionCardProps } from './recommended-action-card'
+import type { CustomNextAction } from '../../lib/next-action/types'
 import DashboardQuickActionsV3 from './dashboard-quick-actions-v3'
 
 type ActiveTab = 'profile' | 'painting-table'
@@ -47,6 +47,12 @@ const statusOptions: StatusOption[] = [
   { value: 'complete', label: 'Complete' },
   { value: 'other', label: 'Other' },
 ]
+
+// The painter's own next action (set from the + button) replaces the
+// recommendation while it is active.
+const MyNextActionCard = dynamic(() => import('./my-next-action-card'))
+const loadNextActionDialog = () => import('./next-action-dialog')
+const NextActionDialog = dynamic(loadNextActionDialog, { ssr: false })
 
 const FeatureGuideTour = dynamic(() => import('../components/feature-guide-tour'), {
   ssr: false,
@@ -137,9 +143,13 @@ function MiniatureImage({
 function DashboardHeader({
   helpExpanded,
   onHelp,
+  onAdd,
+  hasNextAction,
 }: {
   helpExpanded: boolean
   onHelp: () => void
+  onAdd?: () => void
+  hasNextAction: boolean
 }) {
   return (
     <header className={styles.appHeader}>
@@ -164,13 +174,19 @@ function DashboardHeader({
         >
           <HelpIcon />
         </button>
-        <DashboardQuickActionStartButton
+        <button
+          type="button"
           className={styles.headerControl}
+          onClick={onAdd}
+          onPointerEnter={() => void loadNextActionDialog()}
+          onTouchStart={() => void loadNextActionDialog()}
+          disabled={!onAdd}
+          aria-haspopup="dialog"
           data-feature-guide-target="dashboard.add_next_action"
         >
           <PlusIcon />
-          <span className="sr-only">Create project or unit</span>
-        </DashboardQuickActionStartButton>
+          <span className="sr-only">{hasNextAction ? 'Edit your next action' : 'Set your next action'}</span>
+        </button>
       </div>
     </header>
   )
@@ -574,6 +590,7 @@ export default function DashboardActiveUnitsView({
   userId,
   returnHref,
   recommendedAction,
+  customNextAction = null,
 }: {
   featureGuides?: DashboardFeatureGuide[]
   initialTab: ActiveTab
@@ -585,7 +602,38 @@ export default function DashboardActiveUnitsView({
   // Set when the Recommended Action card replaces the onboarding checklist
   // (kill switch on for this user). The checklist code stays for later use.
   recommendedAction?: RecommendedActionCardProps
+  // The painter's own next action, set from the header's + button. While
+  // active it takes the recommendation's place.
+  customNextAction?: CustomNextAction | null
 }) {
+  const [myNextAction, setMyNextAction] = useState<CustomNextAction | null>(customNextAction)
+  const [nextActionDialogOpen, setNextActionDialogOpen] = useState(false)
+  const canSetNextAction = source === 'live' && !returnHref
+  const nextActionUnits = useMemo(() => {
+    const options = model.units.map((unit) => ({ id: unit.id, name: unit.name }))
+    const featured = model.featuredUnit
+    if (featured && featured.kind !== 'project' && !options.some((unit) => unit.id === featured.id)) {
+      options.unshift({ id: featured.id, name: featured.name })
+    }
+    return options
+  }, [model.featuredUnit, model.units])
+  const myNextActionImage = useMemo(() => {
+    const unitId = myNextAction?.unitId
+    if (!unitId) return null
+    const featured = model.featuredUnit
+    if (featured && featured.kind !== 'project' && featured.id === unitId) return featured.imageUrl
+    return model.units.find((unit) => unit.id === unitId)?.imageUrl ?? null
+  }, [model.featuredUnit, model.units, myNextAction?.unitId])
+  const recommendationTitle =
+    recommendedAction?.status === 'ok' ? recommendedAction.recommendations[0]?.title ?? null : null
+
+  function updateMyNextAction(action: CustomNextAction | null) {
+    setMyNextAction(action)
+    setNextActionDialogOpen(false)
+    // The remembered dashboard snapshot would show the old card on back-navigation.
+    clearDashboardReturn()
+  }
+
   const routePathname = usePathname()
   const pathname = returnHref ? '/dashboard' : routePathname
   const router = useRouter()
@@ -611,10 +659,10 @@ export default function DashboardActiveUnitsView({
     rememberDashboardReturn(userId, initialTab, href => (
       <WorkbenchShell contentClassName={styles.dashboardFrame} gutter="none" maxWidth="var(--og-workbench-compact-max-width)">
         <DashboardActiveUnitsView featureGuides={featureGuides} initialTab={initialTab}
-          model={model} profilePanel={null} returnHref={href} />
+          model={model} profilePanel={null} returnHref={href} customNextAction={myNextAction} />
       </WorkbenchShell>
     ))
-  }, [featureGuides, initialTab, model, profilePanel, returnHref, source, userId])
+  }, [featureGuides, initialTab, model, myNextAction, profilePanel, returnHref, source, userId])
 
   useEffect(() => {
     if (source !== 'live' || returnHref) {
@@ -708,7 +756,23 @@ export default function DashboardActiveUnitsView({
       <DashboardHeader
         helpExpanded={activeGuide !== null}
         onHelp={startFeatureTour}
+        onAdd={canSetNextAction ? () => setNextActionDialogOpen(true) : undefined}
+        hasNextAction={Boolean(myNextAction)}
       />
+      {nextActionDialogOpen ? (
+        <NextActionDialog
+          open
+          onClose={() => setNextActionDialogOpen(false)}
+          current={myNextAction}
+          units={nextActionUnits}
+          suggestion={recommendationTitle}
+          onSaved={(action) => {
+            updateMyNextAction(action)
+            if (currentTab !== 'painting-table') navigate('painting-table')
+          }}
+          onCleared={() => updateMyNextAction(null)}
+        />
+      ) : null}
       <div className={styles.tabBand}>
         <DashboardTabs currentTab={currentTab} onChange={navigate} />
       </div>
@@ -721,7 +785,15 @@ export default function DashboardActiveUnitsView({
         {currentTab === 'painting-table' ? (
           <div className={styles.dashboardBody}>
             <DashboardQuickActionsV3 />
-            {recommendedAction ? (
+            {myNextAction ? (
+              <MyNextActionCard
+                key={myNextAction.id}
+                action={myNextAction}
+                imageUrl={myNextActionImage}
+                onEdit={() => setNextActionDialogOpen(true)}
+                onFinished={() => updateMyNextAction(null)}
+              />
+            ) : recommendedAction ? (
               <RecommendedActionCard {...recommendedAction} />
             ) : (
               <NextActionsObject nextActions={model.nextActions} />

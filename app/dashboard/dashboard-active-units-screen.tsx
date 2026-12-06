@@ -3,6 +3,7 @@ import { createPerfTimer } from '../../utils/perf/server'
 import { createClient } from '../../utils/supabase/server'
 import { isRecommendedActionEnabledFor } from '../../lib/recommended-action/config'
 import { getDashboardRecommendations } from '../../lib/recommended-action/service'
+import { loadCustomNextAction } from '../../lib/next-action/load'
 import {
   getDashboardFeaturedProject,
   getDashboardNextActions,
@@ -226,7 +227,7 @@ export async function DashboardActiveUnitsScreen({
   // The Recommended Action card replaces the onboarding checklist when the
   // kill switch is on for this user; otherwise the checklist loads as before.
   const useRecommendedAction = isRecommendedActionEnabledFor(userId)
-  const [feed, nextActions, featuredProject, recommendedAction] = await perf.measure(
+  const [feed, nextActions, featuredProject, recommendedAction, customNextAction] = await perf.measure(
     'active units view model',
     () =>
       Promise.all([
@@ -236,6 +237,9 @@ export async function DashboardActiveUnitsScreen({
         useRecommendedAction
           ? createClient().then((supabase) => getDashboardRecommendations(supabase, userId))
           : undefined,
+        // The painter's own next action (set from the + button) replaces the
+        // recommendation while active.
+        createClient().then((supabase) => loadCustomNextAction(supabase, userId)),
       ])
   )
   perf.total()
@@ -248,6 +252,7 @@ export async function DashboardActiveUnitsScreen({
       model={createDashboardActiveUnitsViewModel({ feed, nextActions, featuredProject })}
       profilePanel={profilePanel}
       recommendedAction={recommendedAction}
+      customNextAction={customNextAction}
     />
   )
 }
