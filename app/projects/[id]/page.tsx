@@ -123,16 +123,16 @@ async function addUnit(formData: FormData) {
     throw new Error('Project not found')
   }
 
-  // Group project members add their own units, which count toward their
-  // own unfinished-units limit like any other unit.
-  if (groupAccess) {
-    if (groupAccess.status !== 'open') {
-      throw new Error('This project is closed to new units.')
-    }
-    const unitLimit = await checkPlanLimit(supabase, user, 'unfinished_units')
-    if (unitLimit) {
-      redirect(`/projects/${projectId}?tab=units&preview=1&${planLimitSearchParams(unitLimit)}`)
-    }
+  if (groupAccess && groupAccess.status !== 'open') {
+    throw new Error('This project is closed to new units.')
+  }
+
+  // Every new unit counts toward the free plan's unfinished-units limit,
+  // including units members add to a group project. The redirect opens the
+  // upgrade prompt on the Units tab.
+  const unitLimit = await checkPlanLimit(supabase, user, 'unfinished_units')
+  if (unitLimit) {
+    redirect(`/projects/${projectId}?tab=units&preview=1&${planLimitSearchParams(unitLimit)}`)
   }
 
   const modelCount = Number(modelCountValue || '1')
