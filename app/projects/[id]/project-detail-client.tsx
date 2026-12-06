@@ -290,6 +290,7 @@ export default function ProjectDetailClient({
             projectId={projectId}
             details={group.memberDetails}
             unitCount={projectUnitCount}
+            yourUnitCount={group.units.filter((unit) => unit.isMine).length}
             dataSlot={
               <GroupDataRow
                 role={group.role}

@@ -11,6 +11,7 @@ type Props = {
   projectId: string
   details: GroupProjectDetails
   unitCount: number
+  yourUnitCount: number
   dataSlot?: React.ReactNode
 }
 
@@ -18,7 +19,7 @@ type GalleryImage = GroupProjectDetails['images'][number]
 
 // Details tab for a group project member: the host's project content, read-only,
 // in the same order as a regular project.
-export default function GroupMemberDetails({ projectId, details, unitCount, dataSlot }: Props) {
+export default function GroupMemberDetails({ projectId, details, unitCount, yourUnitCount, dataSlot }: Props) {
   const [viewing, setViewing] = useState<GalleryImage | null>(null)
   const halves = [
     {
@@ -52,6 +53,10 @@ export default function GroupMemberDetails({ projectId, details, unitCount, data
           <div className={styles.metric}>
             <p>Units</p>
             <p className="mt-2 truncate">{unitCount}</p>
+          </div>
+          <div className={styles.metric}>
+            <p>Your Units</p>
+            <p className="mt-2 truncate">{yourUnitCount}</p>
           </div>
         </div>
         {dataSlot}
