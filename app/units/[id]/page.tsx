@@ -7,9 +7,6 @@ import UnitHeroClient from './unit-hero-client'
 import { createPerfTimer } from '../../../utils/perf/server'
 import { closeExpiredUnitSessions } from '../../../utils/sessions/expire-unit-sessions'
 import { getDashboardProfile } from '../../dashboard/dashboard-data'
-import NominateForContestCard from '../../../components/contests/nominate-for-contest-card'
-import { getEligibleContestsForSource } from '../../../lib/contests/queries'
-import { isCurrentUserAdmin } from '../../../lib/admin'
 import { TopBarSkeleton } from '../../dashboard/dashboard-skeletons'
 import { hasV3PreviewSession } from '../../../lib/v3-preview-server'
 import { getSupabaseImageUrl } from '../../../utils/images/supabase-image'
@@ -987,44 +984,6 @@ async function UnitDetailBody({
   )
 }
 
-async function UnitContestCard({
-  userId,
-  unitId,
-}: {
-  userId: string
-  unitId: string
-}) {
-  const contests = await getEligibleContestsForSource(userId, 'unit', unitId)
-
-  return (
-    <NominateForContestCard
-      contests={contests}
-      sourceType="unit"
-      sourceId={unitId}
-    />
-  )
-}
-
-async function UnitContestCardGate({
-  userId,
-  unitId,
-}: {
-  userId: string
-  unitId: string
-}) {
-  const canSeeContestNominationCard = await isCurrentUserAdmin(userId)
-
-  if (!canSeeContestNominationCard) {
-    return null
-  }
-
-  return (
-    <div className="mt-5">
-      <UnitContestCard userId={userId} unitId={unitId} />
-    </div>
-  )
-}
-
 function UnitDetailBodySkeleton() {
   return (
     <div className="mt-4 grid gap-5 animate-pulse">
@@ -1041,15 +1000,6 @@ function UnitDetailBodySkeleton() {
           <div className="h-12 rounded bg-white/10" />
         </div>
       </div>
-    </div>
-  )
-}
-
-function UnitContestCardSkeleton() {
-  return (
-    <div className="rounded-3xl border border-white/10 bg-white/[0.04] p-4">
-      <div className="h-4 w-32 rounded bg-white/10" />
-      <div className="mt-3 h-10 rounded-2xl bg-white/[0.05]" />
     </div>
   )
 }
@@ -1282,16 +1232,6 @@ export default async function UnitDetailPage({ params, searchParams }: PageProps
 
         <div>
           <UnitHeroClient unit={unit} featuredImage={featuredImage ?? null} />
-
-          <Suspense
-            fallback={
-              <div className="mt-5">
-                <UnitContestCardSkeleton />
-              </div>
-            }
-          >
-            <UnitContestCardGate userId={user.id} unitId={id} />
-          </Suspense>
 
           <Suspense fallback={<UnitDetailBodySkeleton />}>
             <UnitDetailBody
