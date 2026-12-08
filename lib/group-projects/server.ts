@@ -676,3 +676,29 @@ export async function getActiveInvite(projectId: string): Promise<GroupInvite | 
       }
     : null
 }
+
+/**
+ * Group projects the user joined as a member (not ones they host, which they
+ * own anyway), for the unit page's project picker.
+ */
+export async function getJoinedGroupProjectChoices(
+  userId: string
+): Promise<Array<{ id: string; name: string | null; group_status: GroupStatus }>> {
+  const db = createServiceRoleClient()
+  const { data } = await db
+    .from('project_members')
+    .select('project_id')
+    .eq('user_id', userId)
+    .eq('status', 'active')
+    .eq('role', 'member')
+  const ids = ((data ?? []) as Array<{ project_id: string }>).map((row) => row.project_id)
+  if (!ids.length) return []
+  const { data: projects } = await db
+    .from('projects')
+    .select('id, name, group_status, user_id')
+    .in('id', ids)
+    .eq('kind', 'group')
+  return ((projects ?? []) as Array<{ id: string; name: string | null; group_status: GroupStatus; user_id: string }>)
+    .filter((project) => project.user_id !== userId)
+    .map(({ id, name, group_status }) => ({ id, name, group_status }))
+}

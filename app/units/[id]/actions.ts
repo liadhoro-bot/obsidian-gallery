@@ -26,6 +26,7 @@ import {
   completeOnboardingActions,
 } from '../../../lib/onboarding/completion'
 import { safeEvaluateAchievements } from '../../../lib/achievements/evaluateAchievements'
+import { getJoinedGroupProjectChoices } from '../../../lib/group-projects/server'
 import { applyPaletteEdit, type PaletteEdit } from '../../../lib/palette/palette-edit'
 import {
   capTimerSessionSeconds,
@@ -1325,13 +1326,21 @@ export async function updateUnitDetails(formData: FormData) {
     throw new Error('Unit not found')
   }
 
+  // units.project_id can't be empty: a unit always sits in some project.
+  if (selectedProjectIds.length === 0 && unit.project_id) {
+    throw new Error('Pick another project for this unit first.')
+  }
+
   if (selectedProjectIds.length > 0) {
-    const { data: allowedProjects, error: allowedProjectsError } =
-      await supabase
-        .from('projects')
-        .select('id')
-        .eq('user_id', user.id)
-        .in('id', selectedProjectIds)
+    const [{ data: allowedProjects, error: allowedProjectsError }, joinedGroups] =
+      await Promise.all([
+        supabase
+          .from('projects')
+          .select('id')
+          .eq('user_id', user.id)
+          .in('id', selectedProjectIds),
+        getJoinedGroupProjectChoices(user.id),
+      ])
 
     if (allowedProjectsError) {
       throw allowedProjectsError
@@ -1340,9 +1349,27 @@ export async function updateUnitDetails(formData: FormData) {
     const allowedProjectIds = new Set(
       (allowedProjects ?? []).map((project) => project.id)
     )
+    joinedGroups.forEach((group) => allowedProjectIds.add(group.id))
 
     if (selectedProjectIds.some((projectId) => !allowedProjectIds.has(projectId))) {
       throw new Error('Invalid parent project')
+    }
+
+    // Group projects the host closed take no new units; ones already there stay.
+    const { data: currentLinks } = await supabase
+      .from('unit_projects')
+      .select('project_id')
+      .eq('unit_id', unitId)
+      .eq('user_id', user.id)
+    const alreadyIn = new Set([
+      ...(currentLinks ?? []).map((link) => link.project_id),
+      unit.project_id,
+    ])
+    const closed = joinedGroups.find(
+      (group) => group.group_status !== 'open' && selectedProjectIds.includes(group.id) && !alreadyIn.has(group.id)
+    )
+    if (closed) {
+      throw new Error(`"${closed.name ?? 'This project'}" is closed to new units.`)
     }
   }
 

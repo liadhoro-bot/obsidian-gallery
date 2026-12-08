@@ -3,7 +3,6 @@ import { createClient, getSessionUser } from '../../../utils/supabase/server'
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import ProjectDetailClient, { type ProjectDetailTab } from './project-detail-client'
-import { Suspense } from 'react'
 import { deleteProject } from './actions'
 import { captureServerEvent } from '../../../utils/analytics/server'
 import type { ProjectImage, ProjectRow, UnitImage, UnitStage } from './types'
@@ -12,9 +11,6 @@ import {
   type GalleryUploadResult,
   validateGalleryImageFile,
 } from '../../../utils/images/gallery-upload'
-import NominateForContestCard from '../../../components/contests/nominate-for-contest-card'
-import { getEligibleContestsForSource } from '../../../lib/contests/queries'
-import { isCurrentUserAdmin } from '../../../lib/admin'
 import {
   getActiveInvite,
   getGroupProjectAccess,
@@ -58,40 +54,6 @@ async function getOwnedProject(
   }
 
   return data
-}
-
-async function ProjectContestCard({
-  userId,
-  projectId,
-}: {
-  userId: string
-  projectId: string
-}) {
-  const eligibleContests = await getEligibleContestsForSource(
-    userId,
-    'project',
-    projectId
-  )
-
-  return (
-    <NominateForContestCard
-      contests={eligibleContests}
-      sourceType="project"
-      sourceId={projectId}
-    />
-  )
-}
-
-function ProjectContestCardSkeleton() {
-  return (
-    <section className={`${styles.panel} animate-pulse`}>
-      <div className="h-6 w-44 rounded bg-white/10" />
-      <div className="mt-3 rounded-xl border border-white/10 bg-black/20 p-3">
-        <div className="h-4 w-40 rounded bg-white/10" />
-        <div className="mt-3 h-4 w-32 rounded bg-white/10" />
-      </div>
-    </section>
-  )
 }
 
 async function addUnit(formData: FormData) {
@@ -1089,20 +1051,24 @@ export default async function ProjectDetailPage({
     throw new Error('Missing or invalid project id in route params')
   }
 
+  // Group projects open on Details (what the event is about); personal
+  // projects open on Units.
+  const groupAccessPromise = getGroupProjectAccess(id, user.id)
   const activeTab: ProjectDetailTab =
     resolvedSearchParams.tab === 'details' || resolvedSearchParams.tab === 'units'
       ? resolvedSearchParams.tab
-      : 'units'
+      : (await groupAccessPromise)
+        ? 'details'
+        : 'units'
 
-  const [data, featureGuides, canSeeContestNominationCard, groupAccess] = await Promise.all([
+  const [data, featureGuides, groupAccess] = await Promise.all([
     getProjectDetailData({
       projectId: id,
       userId: user.id,
       activeTab,
     }),
     getFeatureGuidesForPage('/projects/[id]', projectDetailFeatureGuides),
-    isCurrentUserAdmin(user.id),
-    getGroupProjectAccess(id, user.id),
+    groupAccessPromise,
   ])
 
   // Group projects: everyone's units, the invite link for the host, and the
@@ -1146,12 +1112,6 @@ export default async function ProjectDetailPage({
   return (
     <main className={styles.projectDetailSilver}>
       <div className="flex flex-col">
-        {data.project && canSeeContestNominationCard && group?.role !== 'member' ? (
-          <Suspense fallback={<ProjectContestCardSkeleton />}>
-            <ProjectContestCard userId={user.id} projectId={id} />
-          </Suspense>
-        ) : null}
-
         <ProjectDetailClient
           activeTab={activeTab}
           project={data.project}

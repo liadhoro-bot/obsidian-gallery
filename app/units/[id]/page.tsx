@@ -22,6 +22,23 @@ import type { FeatureGuideEntry } from '../../components/feature-guide-types'
 import { getUnitWorkflow } from './unit-workflow-data'
 import { isProgressImage } from '../../bitz-box/bitz-types'
 import { getEntityLinks } from '../../bitz-box/bitz-data'
+import { getJoinedGroupProjectChoices } from '../../../lib/group-projects/server'
+
+// The projects a unit can be filed under: the user's own, plus group projects
+// they joined (their units can go in and out of those).
+async function getUnitProjectChoices(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string
+) {
+  const [owned, joined] = await Promise.all([
+    supabase.from('projects').select('id, name').eq('user_id', userId).order('name', { ascending: true }),
+    getJoinedGroupProjectChoices(userId),
+  ])
+  if (owned.error) return { data: null, error: owned.error }
+  const data = [...(owned.data ?? []), ...joined.map(({ id, name }) => ({ id, name }))]
+    .sort((a, b) => (a.name ?? '').localeCompare(b.name ?? ''))
+  return { data, error: null }
+}
 
 type PageProps = {
   params: Promise<{ id: string }>
@@ -385,11 +402,7 @@ async function getUnitV3PreviewUnit(id: string, userId: string) {
       .gte('scheduled_start_at', new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString())
       .order('scheduled_start_at', { ascending: true })
       .limit(20),
-    supabase
-      .from('projects')
-      .select('id, name')
-      .eq('user_id', userId)
-      .order('name', { ascending: true }),
+    getUnitProjectChoices(supabase, userId),
     supabase
       .from('unit_progress_steps')
       .select('id, step_key, step_label, step_order, status, progress')
@@ -791,11 +804,7 @@ async function UnitDetailBody({
       `)
       .eq('unit_id', id)
       .eq('user_id', userId),
-    supabase
-      .from('projects')
-      .select('id, name')
-      .eq('user_id', userId)
-      .order('name', { ascending: true }),
+    getUnitProjectChoices(supabase, userId),
     supabase
       .from('unit_progress_steps')
       .select(`

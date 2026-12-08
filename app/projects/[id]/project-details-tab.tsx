@@ -63,7 +63,7 @@ export default function ProjectDetailsTab({
         <p className={styles.eyebrow}>
           Description
         </p>
-        <p className="mt-3 text-sm leading-6">
+        <p className="mt-3 whitespace-pre-line text-sm leading-6">
           {project?.description || 'No description'}
         </p>
       </section>
