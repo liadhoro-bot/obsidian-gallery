@@ -68,6 +68,21 @@ export async function recordVisitAndGetPrompt(
   return renderMessage(candidate.message, candidate.targetId, context, false)
 }
 
+/**
+ * Counts an app open on pages that don't load the ENGAGE host (shared links,
+ * invites, onboarding...), so lifecycle "last opened" sees every signed-in
+ * visit. Shows nothing.
+ */
+export async function recordVisitOnly() {
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) return
+  const { error } = await supabase.rpc('engage_record_visit')
+  if (error) console.error('[engage] record visit failed', error.message)
+}
+
 export async function recordEngagementDelivery(
   messageKey: string,
   status: 'shown' | 'clicked' | 'dismissed',

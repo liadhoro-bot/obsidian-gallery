@@ -23,6 +23,10 @@ const EngageHost = dynamic(
   () => import('../components/engage/engage-host'),
   { ssr: false }
 )
+const VisitRecorder = dynamic(
+  () => import('../components/engage/visit-recorder'),
+  { ssr: false }
+)
 const SaleTopper = dynamic(
   () => import('../components/sale/sale-topper'),
   { ssr: false }
@@ -83,6 +87,11 @@ export default function ClientShell({
       {showMobileNav ? <OnboardingTour /> : null}
       {showMobileNav && !isLoggedOutNewsReader ? <EngageHost /> : null}
       {showMobileNav ? <SaleTopper /> : null}
+      {/* Signed-in visits on pages without EngageHost (shared links, invites,
+          onboarding) still count as app opens for ENGAGE. */}
+      {!showMobileNav && hasSessionCookie && !pathname.startsWith('/login') && !pathname.startsWith('/auth') ? (
+        <VisitRecorder />
+      ) : null}
       <UpgradePromptHost />
     </>
   )
