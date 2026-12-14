@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { PREMIUM_PRICE_ILS } from '@/lib/plan/limit-types'
 import { SALE, isSaleActive } from '@/lib/subscription/sale'
+import { LIFETIME_PRICE_ILS, LIFETIME_YEARS } from '@/lib/subscription/plans'
 import styles from './premium-checkout.module.css'
 
 // Must match the string posted from app/payment-success/page.tsx.
@@ -56,8 +57,16 @@ function LockIcon() {
 // Grow checkout for Premium. Opens Grow in a popup, then waits for the
 // payment to land in subscriptions and reloads the page so the new plan
 // applies everywhere.
-export default function PremiumCheckoutForm({ email }: { email: string }) {
-  const [onSale] = useState(() => isSaleActive())
+export default function PremiumCheckoutForm({
+  email,
+  plan = 'monthly',
+}: {
+  email: string
+  /** 'lifetime' sells the one-time ₪180 Lifetime Pass instead of the monthly plan. */
+  plan?: 'monthly' | 'lifetime'
+}) {
+  const isLifetime = plan === 'lifetime'
+  const [onSale] = useState(() => !isLifetime && isSaleActive())
   const [fullName, setFullName] = useState('')
   const [phone, setPhone] = useState('')
   const [status, setStatus] = useState<Status>('idle')
@@ -88,8 +97,13 @@ export default function PremiumCheckoutForm({ email }: { email: string }) {
       try {
         const response = await fetch('/api/subscription/status', { cache: 'no-store' })
         if (!response.ok) return
-        const data = (await response.json()) as { isActive?: boolean }
-        if (data.isActive) {
+        const data = (await response.json()) as { isActive?: boolean; planName?: string | null }
+        // Founders are already Premium, so for the Lifetime Pass wait for the
+        // plan itself to change, not just for Premium to be active.
+        const paid = isLifetime
+          ? Boolean(data.planName?.toLowerCase().includes('lifetime'))
+          : data.isActive
+        if (paid) {
           finishAsPaid()
         }
       } catch {
@@ -104,7 +118,7 @@ export default function PremiumCheckoutForm({ email }: { email: string }) {
         "Payment is taking a while to confirm. If you completed payment, refresh this page in a minute — Premium switches on as soon as it's confirmed."
       )
     }, POLL_TIMEOUT_MS)
-  }, [finishAsPaid, stopPolling])
+  }, [finishAsPaid, isLifetime, stopPolling])
 
   // Fast path: the payment-success page (loaded inside the popup) posts a
   // message the moment Grow redirects there. The polling above is the
@@ -134,7 +148,7 @@ export default function PremiumCheckoutForm({ email }: { email: string }) {
       response = await fetch('/api/subscription/create-payment', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ fullName: fullName.trim(), phone: phone.trim() }),
+        body: JSON.stringify({ fullName: fullName.trim(), phone: phone.trim(), plan }),
       })
     } catch {
       setStatus('error')
@@ -243,7 +257,9 @@ export default function PremiumCheckoutForm({ email }: { email: string }) {
             ? 'Opening payment...'
             : status === 'waiting'
               ? 'Waiting for payment...'
-              : `Upgrade for ₪${onSale ? SALE.priceIls : PREMIUM_PRICE_ILS}/month`}
+              : isLifetime
+                ? `Get Lifetime for ₪${LIFETIME_PRICE_ILS}`
+                : `Upgrade for ₪${onSale ? SALE.priceIls : PREMIUM_PRICE_ILS}/month`}
         </button>
       </form>
 
@@ -251,6 +267,12 @@ export default function PremiumCheckoutForm({ email }: { email: string }) {
         <p className={styles.saleTerms}>
           {SALE.name} price: {SALE.months} monthly charges of ₪{SALE.priceIls}.
           Cancel anytime in Settings.
+        </p>
+      ) : null}
+
+      {isLifetime ? (
+        <p className={styles.saleTerms}>
+          One payment of ₪{LIFETIME_PRICE_ILS}. Premium for {LIFETIME_YEARS} years, no renewals.
         </p>
       ) : null}
 

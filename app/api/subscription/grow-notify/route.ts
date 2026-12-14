@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import {
   notifyAdmin,
+  recordLifetimePayment,
   recordMonthlyPayment,
 } from '../../../../lib/subscription/billing'
 
@@ -37,6 +38,33 @@ export async function POST(request: Request) {
     )
   }
 
+  const sum = Number.parseFloat(String(body.sum ?? ''))
+  const notice = {
+    transactionId,
+    transactionToken: asText(body.transactionToken),
+    asmachta: asText(body.asmachta),
+    email,
+    fullName: asText(body.fullName),
+    phone: asText(body.payerPhone),
+    sum: Number.isFinite(sum) ? sum : null,
+    raw: body,
+  }
+
+  // Lifetime Pass links (the "lifetime" route of the create-link scenario)
+  // carry cField2 = "lifetime" and the recipient's email in cField3.
+  if (asText(body.cField2) === 'lifetime') {
+    try {
+      const result = await recordLifetimePayment({
+        ...notice,
+        recipientEmail: asText(body.cField3) ?? email,
+      })
+      return NextResponse.json(result)
+    } catch (error) {
+      console.error('[grow-notify] lifetime failed', error)
+      return NextResponse.json({ error: 'Could not record payment.' }, { status: 500 })
+    }
+  }
+
   // The live Grow notify webhook also receives payments from older links
   // (e.g. a Founder's Pass link created before Oct 4). Only links made by the
   // monthly scenario carry cField2 = "monthly"; never record others as monthly.
@@ -51,19 +79,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ status: 'ignored' })
   }
 
-  const sum = Number.parseFloat(String(body.sum ?? ''))
-
   try {
-    const result = await recordMonthlyPayment({
-      transactionId,
-      transactionToken: asText(body.transactionToken),
-      asmachta: asText(body.asmachta),
-      email,
-      fullName: asText(body.fullName),
-      phone: asText(body.payerPhone),
-      sum: Number.isFinite(sum) ? sum : null,
-      raw: body,
-    })
+    const result = await recordMonthlyPayment(notice)
     return NextResponse.json(result)
   } catch (error) {
     console.error('[grow-notify] failed', error)

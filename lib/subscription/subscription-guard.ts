@@ -15,6 +15,11 @@ const INACTIVE_STATUS: SubscriptionStatus = {
   planName: null,
 }
 
+export function isBypassEmail(email: string | null | undefined) {
+  const normalized = email?.trim().toLowerCase()
+  return Boolean(normalized && getBypassEmails().has(normalized))
+}
+
 function getBypassEmails() {
   return new Set(
     (process.env.SUBSCRIPTION_BYPASS_EMAILS ?? '')

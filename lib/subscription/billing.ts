@@ -6,12 +6,19 @@ import { createServiceRoleClient } from '../../utils/supabase/service-role'
 import {
   getSubscriptionCacheTag,
   getSubscriptionStatus,
+  isBypassEmail,
 } from './subscription-guard'
 import {
+  FOUNDER_LIFETIME_PLAN_NAME,
+  LIFETIME_PLAN_NAME,
+  LIFETIME_PRICE_ILS,
+  LIFETIME_YEARS,
   MONTHLY_GRACE_DAYS,
   MONTHLY_PLAN_NAME,
   MONTHLY_PRICE_ILS,
   describePlan,
+  isFounderPlanName,
+  isLifetimePlanName,
 } from './plans'
 import { currentPremiumPrice } from './sale'
 
@@ -129,6 +136,29 @@ export async function recordMonthlyPayment(
   const existing = await fetchSubscriptionRow(email)
   const now = new Date()
 
+  // A monthly charge for someone who already holds a Lifetime Pass is an old
+  // direct debit still running. Never let it overwrite the lifetime row.
+  if (isLifetimePlanName(existing?.plan_name)) {
+    const { error: logError } = await service.from('subscription_payments').insert({
+      grow_transaction_id: notice.transactionId,
+      email,
+      plan_name: MONTHLY_PLAN_NAME,
+      amount: notice.sum,
+      paid_until: existing?.paid_until ?? null,
+      payload: notice.raw,
+    })
+    if (logError?.code === '23505') return { status: 'duplicate' }
+    if (logError) throw new Error(`payment log insert failed: ${logError.message}`)
+    await notifyAdmin(`Monthly charge on a Lifetime Pass: ${email}`, [
+      `${email} holds a Lifetime Pass but was charged for the monthly plan.`,
+      'Stop their direct debit (הוראת קבע) in the Grow dashboard and refund this charge.',
+      '',
+      `Grow transaction: ${notice.transactionId}`,
+      `Sum: ${notice.sum ?? 'unknown'}`,
+    ])
+    return { status: 'recorded', paidUntil: existing?.paid_until ?? now.toISOString() }
+  }
+
   const isRenewal =
     existing?.billing_type === 'recurring' && !existing.cancel_at_period_end
   // A charge after the user cancelled, while Grow never confirmed stopping
@@ -230,6 +260,141 @@ export async function hasUncancelledMonthlyPlan(rawEmail: string | null | undefi
   if (!email) return false
   const row = await fetchSubscriptionRow(email)
   return row?.billing_type === 'recurring' && !row.cancel_at_period_end
+}
+
+// ---------------------------------------------------------------------------
+// Lifetime Pass (one-time ₪180, 25 years of Premium)
+// ---------------------------------------------------------------------------
+
+export type LifetimeEligibility = {
+  /** Holds (or held) a Founder's Pass. Only founders are offered the pass. */
+  isFounder: boolean
+  isStaff: boolean
+  /** Already holds a Lifetime Pass, so buying one for themselves is pointless. */
+  hasLifetime: boolean
+}
+
+export async function getLifetimeEligibility(
+  rawEmail: string | null | undefined
+): Promise<LifetimeEligibility> {
+  const email = normalizeEmail(rawEmail)
+  if (!email) return { isFounder: false, isStaff: false, hasLifetime: false }
+  const row = await fetchSubscriptionRow(email)
+  return {
+    isFounder: isFounderPlanName(row?.plan_name),
+    isStaff: isBypassEmail(email),
+    hasLifetime:
+      isLifetimePlanName(row?.plan_name) &&
+      Boolean(row?.paid_until && new Date(row.paid_until).getTime() > Date.now()),
+  }
+}
+
+export type LifetimeNotice = GrowPaymentNotice & {
+  /** Who gets the pass. The buyer (notice.email) unless they bought it for someone else. */
+  recipientEmail: string
+}
+
+/**
+ * Applies one ₪180 Lifetime Pass payment: the recipient gets Premium for 25
+ * years. A recipient with a running monthly plan is cancelled here and the
+ * admin is told to stop the Grow direct debit, so nobody pays twice.
+ */
+export async function recordLifetimePayment(
+  notice: LifetimeNotice
+): Promise<RecordPaymentResult> {
+  const buyer = normalizeEmail(notice.email)
+  const recipient = normalizeEmail(notice.recipientEmail) ?? buyer
+  if (!buyer || !recipient) throw new Error('Lifetime notice has no email')
+
+  const service = createServiceRoleClient()
+  const existing = await fetchSubscriptionRow(recipient)
+  const now = new Date()
+
+  const lifetimeEnd = new Date(now)
+  lifetimeEnd.setUTCFullYear(lifetimeEnd.getUTCFullYear() + LIFETIME_YEARS)
+  const currentEnd = existing?.paid_until ? new Date(existing.paid_until) : null
+  const paidUntil = (
+    currentEnd && currentEnd.getTime() > lifetimeEnd.getTime() ? currentEnd : lifetimeEnd
+  ).toISOString()
+
+  const planName = isFounderPlanName(existing?.plan_name)
+    ? FOUNDER_LIFETIME_PLAN_NAME
+    : LIFETIME_PLAN_NAME
+
+  // Same claim-first pattern as monthly: Grow and Make may resend a notice.
+  const { error: claimError } = await service.from('subscription_payments').insert({
+    grow_transaction_id: notice.transactionId,
+    email: recipient,
+    plan_name: planName,
+    amount: notice.sum,
+    paid_until: paidUntil,
+    payload: { ...notice.raw, buyerEmail: buyer, recipientEmail: recipient },
+  })
+
+  if (claimError) {
+    if (claimError.code === '23505') return { status: 'duplicate' }
+    throw new Error(`payment log insert failed: ${claimError.message}`)
+  }
+
+  const runningMonthly =
+    existing?.billing_type === 'recurring' && !existing.cancel_at_period_end
+
+  const row: Record<string, unknown> = {
+    email: recipient,
+    plan_name: planName,
+    billing_type: 'one_time',
+    amount: notice.sum ?? LIFETIME_PRICE_ILS,
+    currency: 'ILS',
+    status: 'active',
+    paid_until: paidUntil,
+    last_payment_at: now.toISOString(),
+    grow_transaction_id: notice.transactionId,
+    grow_transaction_token: notice.transactionToken,
+    grow_asmachta: notice.asmachta,
+    cancel_at_period_end: false,
+    canceled_at: runningMonthly ? now.toISOString() : null,
+    grow_cancel_status: runningMonthly ? 'manual' : null,
+  }
+  // A gift buyer's name and phone belong to the buyer, not the recipient.
+  if (buyer === recipient) {
+    if (notice.fullName) row.full_name = notice.fullName
+    if (notice.phone) row.phone = notice.phone
+  }
+
+  const { error: upsertError } = await service
+    .from('subscriptions')
+    .upsert(row, { onConflict: 'email' })
+
+  if (upsertError) {
+    await service
+      .from('subscription_payments')
+      .delete()
+      .eq('grow_transaction_id', notice.transactionId)
+    throw new Error(`subscription upsert failed: ${upsertError.message}`)
+  }
+
+  revalidateTag(getSubscriptionCacheTag(recipient), { expire: 0 })
+
+  await notifyAdmin(`Lifetime Pass sold: ${recipient}`, [
+    buyer === recipient
+      ? `${buyer} bought a Lifetime Pass.`
+      : `${buyer} bought a Lifetime Pass for ${recipient}.`,
+    `Premium until ${formatDate(paidUntil)}.`,
+    '',
+    `Grow transaction: ${notice.transactionId}`,
+    `Sum: ${notice.sum ?? 'unknown'}`,
+    ...(runningMonthly
+      ? [
+          '',
+          `${recipient} also had a running monthly plan. It is now cancelled in the app,`,
+          'but stop its direct debit (הוראת קבע) in the Grow dashboard:',
+          `Monthly Grow transaction: ${existing?.grow_transaction_id ?? 'unknown'}`,
+          `Monthly asmachta: ${existing?.grow_asmachta ?? 'unknown'}`,
+        ]
+      : []),
+  ])
+
+  return { status: 'recorded', paidUntil }
 }
 
 // ---------------------------------------------------------------------------

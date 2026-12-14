@@ -8,6 +8,28 @@ export const MONTHLY_PRICE_ILS = 10
 /** Extra days of access after each monthly charge, so a late Grow charge never locks anyone out. */
 export const MONTHLY_GRACE_DAYS = 3
 
+// One-time ₪180 Lifetime Pass: 25 years of Premium. The Grow link comes from
+// the "lifetime" route of the Make scenario "OG - Monthly Create Payment Link".
+export const LIFETIME_PLAN_NAME = 'obsidian-gallery-lifetime'
+/** Kept for Founder's Pass holders so they stay recognisable as founders. */
+export const FOUNDER_LIFETIME_PLAN_NAME = 'obsidian-gallery-lifetime-founder'
+export const LIFETIME_PRICE_ILS = 180
+export const LIFETIME_YEARS = 25
+/** Founders-only offer window: until the end of Saturday Dec 19, Israel time. */
+export const LIFETIME_OFFER_ENDS_AT = '2026-12-19T23:59:59+02:00'
+
+export function isLifetimeOfferOpen(now: number = Date.now()) {
+  return now <= new Date(LIFETIME_OFFER_ENDS_AT).getTime()
+}
+
+export function isFounderPlanName(planName: string | null | undefined) {
+  return (planName ?? '').toLowerCase().includes('founder')
+}
+
+export function isLifetimePlanName(planName: string | null | undefined) {
+  return (planName ?? '').toLowerCase().includes('lifetime')
+}
+
 export type PlanKind =
   | 'monthly'
   | 'founders'
@@ -41,6 +63,14 @@ export function describePlan(
     }
   }
 
+  if (name.includes('lifetime')) {
+    return {
+      kind: 'lifetime',
+      label: 'Lifetime Pass',
+      priceLabel: paid ? `${paid} one-time` : 'No renewal',
+    }
+  }
+
   if (name.includes('founder')) {
     return {
       kind: 'founders',
@@ -51,10 +81,6 @@ export function describePlan(
 
   if (name.includes('complimentary') || amount === 0) {
     return { kind: 'complimentary', label: 'Complimentary', priceLabel: 'Free' }
-  }
-
-  if (name.includes('lifetime')) {
-    return { kind: 'lifetime', label: 'Lifetime Pass', priceLabel: 'No renewal' }
   }
 
   const duration = name.match(/(\d+)\s*(mo|d)\b/)

@@ -1,6 +1,10 @@
 import { NextResponse } from 'next/server'
 import { createClient, getSessionUser } from '../../../../utils/supabase/server'
-import { hasUncancelledMonthlyPlan } from '../../../../lib/subscription/billing'
+import {
+  getLifetimeEligibility,
+  hasUncancelledMonthlyPlan,
+} from '../../../../lib/subscription/billing'
+import { isLifetimeOfferOpen } from '../../../../lib/subscription/plans'
 
 const ISRAELI_MOBILE_PATTERN = /^0\d{8,9}$/
 
@@ -17,8 +21,34 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Not signed in.' }, { status: 401 })
   }
 
+  const body = await request.json().catch(() => ({}))
+  const plan = body?.plan === 'lifetime' ? 'lifetime' : 'monthly'
+
+  if (plan === 'lifetime') {
+    // Founders only (staff can test), and only while the offer is open.
+    const eligibility = await getLifetimeEligibility(user.email)
+    if (!eligibility.isFounder && !eligibility.isStaff) {
+      return NextResponse.json(
+        { error: "The Lifetime Pass is only offered to Founder's Pass holders." },
+        { status: 403 }
+      )
+    }
+    if (!isLifetimeOfferOpen() && !eligibility.isStaff) {
+      return NextResponse.json(
+        { error: 'The Lifetime Pass offer has ended.' },
+        { status: 410 }
+      )
+    }
+    if (eligibility.hasLifetime) {
+      return NextResponse.json(
+        { error: 'You already have a Lifetime Pass.' },
+        { status: 409 }
+      )
+    }
+  }
+
   // One direct debit per user: a second link would bill them twice.
-  if (await hasUncancelledMonthlyPlan(user.email)) {
+  if (plan === 'monthly' && (await hasUncancelledMonthlyPlan(user.email))) {
     return NextResponse.json(
       { error: 'You already have a monthly plan. Manage it in Settings → Plan.' },
       { status: 409 }
@@ -38,7 +68,6 @@ export async function POST(request: Request) {
     )
   }
 
-  const body = await request.json().catch(() => ({}))
   const fullName = typeof body?.fullName === 'string' ? body.fullName.trim() : ''
   const phone = typeof body?.phone === 'string' ? body.phone.trim() : ''
 
@@ -75,7 +104,7 @@ export async function POST(request: Request) {
         lastName,
         phone,
         action: 'create',
-        plan: 'monthly',
+        plan,
       }),
     })
   } catch {
