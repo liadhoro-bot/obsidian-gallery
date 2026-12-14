@@ -289,6 +289,26 @@ export async function getLifetimeEligibility(
   }
 }
 
+export type LifetimeGift = { recipientEmail: string; paidAt: string }
+
+/** Lifetime Passes this founder bought for other people, newest first. */
+export async function getLifetimeGifts(rawBuyerEmail: string | null | undefined) {
+  const buyer = normalizeEmail(rawBuyerEmail)
+  if (!buyer) return [] as LifetimeGift[]
+  const { data, error } = await createServiceRoleClient()
+    .from('subscription_payments')
+    .select('email, created_at')
+    .ilike('plan_name', '%lifetime%')
+    .eq('payload->>buyerEmail', buyer)
+    .neq('email', buyer)
+    .order('created_at', { ascending: false })
+  if (error) throw new Error(`lifetime gifts lookup failed: ${error.message}`)
+  return (data ?? []).map((row) => ({
+    recipientEmail: String(row.email),
+    paidAt: String(row.created_at),
+  }))
+}
+
 export type LifetimeNotice = GrowPaymentNotice & {
   /** Who gets the pass. The buyer (notice.email) unless they bought it for someone else. */
   recipientEmail: string

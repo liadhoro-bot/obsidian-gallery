@@ -60,12 +60,19 @@ function LockIcon() {
 export default function PremiumCheckoutForm({
   email,
   plan = 'monthly',
+  recipientEmail,
+  onPaid,
 }: {
   email: string
   /** 'lifetime' sells the one-time ₪180 Lifetime Pass instead of the monthly plan. */
   plan?: 'monthly' | 'lifetime'
+  /** Lifetime gift: who gets the pass. The buyer's own plan doesn't change. */
+  recipientEmail?: string
+  /** Called instead of reloading the page once payment is confirmed. */
+  onPaid?: () => void
 }) {
   const isLifetime = plan === 'lifetime'
+  const giftTo = isLifetime ? recipientEmail?.trim().toLowerCase() || null : null
   const [onSale] = useState(() => !isLifetime && isSaleActive())
   const [fullName, setFullName] = useState('')
   const [phone, setPhone] = useState('')
@@ -86,8 +93,14 @@ export default function PremiumCheckoutForm({
   const finishAsPaid = useCallback(() => {
     stopPolling()
     popupRef.current?.close()
+    if (onPaid) {
+      setStatus('idle')
+      setMessage('')
+      onPaid()
+      return
+    }
     window.location.reload()
-  }, [stopPolling])
+  }, [onPaid, stopPolling])
 
   const startPolling = useCallback(() => {
     setStatus('waiting')
@@ -95,6 +108,14 @@ export default function PremiumCheckoutForm({
 
     pollRef.current = setInterval(async () => {
       try {
+        if (giftTo) {
+          // A gift lands on the recipient's row; watch the buyer's gift list.
+          const response = await fetch('/api/subscription/lifetime', { cache: 'no-store' })
+          if (!response.ok) return
+          const data = (await response.json()) as { gifts?: { recipientEmail: string }[] }
+          if (data.gifts?.some((gift) => gift.recipientEmail === giftTo)) finishAsPaid()
+          return
+        }
         const response = await fetch('/api/subscription/status', { cache: 'no-store' })
         if (!response.ok) return
         const data = (await response.json()) as { isActive?: boolean; planName?: string | null }
@@ -118,7 +139,7 @@ export default function PremiumCheckoutForm({
         "Payment is taking a while to confirm. If you completed payment, refresh this page in a minute — Premium switches on as soon as it's confirmed."
       )
     }, POLL_TIMEOUT_MS)
-  }, [finishAsPaid, isLifetime, stopPolling])
+  }, [finishAsPaid, giftTo, isLifetime, stopPolling])
 
   // Fast path: the payment-success page (loaded inside the popup) posts a
   // message the moment Grow redirects there. The polling above is the
@@ -148,7 +169,12 @@ export default function PremiumCheckoutForm({
       response = await fetch('/api/subscription/create-payment', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ fullName: fullName.trim(), phone: phone.trim(), plan }),
+        body: JSON.stringify({
+          fullName: fullName.trim(),
+          phone: phone.trim(),
+          plan,
+          ...(giftTo ? { recipientEmail: giftTo } : {}),
+        }),
       })
     } catch {
       setStatus('error')
@@ -186,7 +212,7 @@ export default function PremiumCheckoutForm({
     <div>
       <form onSubmit={handleSubmit} className={styles.form}>
         <div>
-          <label htmlFor="premium-email" className={styles.fieldLabel}>Email</label>
+          <label htmlFor="premium-email" className={styles.fieldLabel}>{giftTo ? 'Your email' : 'Email'}</label>
           <div className={styles.inputWrap}>
             <span className={styles.inputIcon}>
               <MailIcon />
@@ -258,7 +284,7 @@ export default function PremiumCheckoutForm({
             : status === 'waiting'
               ? 'Waiting for payment...'
               : isLifetime
-                ? `Get Lifetime for ₪${LIFETIME_PRICE_ILS}`
+                ? `${giftTo ? 'Give' : 'Get'} Lifetime for ₪${LIFETIME_PRICE_ILS}`
                 : `Upgrade for ₪${onSale ? SALE.priceIls : PREMIUM_PRICE_ILS}/month`}
         </button>
       </form>
@@ -272,7 +298,9 @@ export default function PremiumCheckoutForm({
 
       {isLifetime ? (
         <p className={styles.saleTerms}>
-          One payment of ₪{LIFETIME_PRICE_ILS}. Premium for {LIFETIME_YEARS} years, no renewals.
+          {giftTo
+            ? `One payment of ₪${LIFETIME_PRICE_ILS}. ${giftTo} gets Premium for ${LIFETIME_YEARS} years.`
+            : `One payment of ₪${LIFETIME_PRICE_ILS}. Premium for ${LIFETIME_YEARS} years, no renewals.`}
         </p>
       ) : null}
 

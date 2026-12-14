@@ -7,6 +7,7 @@ import {
 import { isLifetimeOfferOpen } from '../../../../lib/subscription/plans'
 
 const ISRAELI_MOBILE_PATTERN = /^0\d{8,9}$/
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 type CreatePaymentPayload = {
   paymentUrl?: string
@@ -24,6 +25,20 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => ({}))
   const plan = body?.plan === 'lifetime' ? 'lifetime' : 'monthly'
 
+  // Founders may buy the Lifetime Pass for someone else, as often as they like.
+  const rawRecipient =
+    plan === 'lifetime' && typeof body?.recipientEmail === 'string'
+      ? body.recipientEmail.trim().toLowerCase()
+      : ''
+  if (rawRecipient && !EMAIL_PATTERN.test(rawRecipient)) {
+    return NextResponse.json(
+      { error: "Enter the recipient's email address, e.g. name@example.com." },
+      { status: 400 }
+    )
+  }
+  const isGift = Boolean(rawRecipient) && rawRecipient !== user.email.trim().toLowerCase()
+  const recipientEmail = isGift ? rawRecipient : null
+
   if (plan === 'lifetime') {
     // Founders only (staff can test), and only while the offer is open.
     const eligibility = await getLifetimeEligibility(user.email)
@@ -39,7 +54,14 @@ export async function POST(request: Request) {
         { status: 410 }
       )
     }
-    if (eligibility.hasLifetime) {
+    if (recipientEmail) {
+      if ((await getLifetimeEligibility(recipientEmail)).hasLifetime) {
+        return NextResponse.json(
+          { error: `${recipientEmail} already has a Lifetime Pass.` },
+          { status: 409 }
+        )
+      }
+    } else if (eligibility.hasLifetime) {
       return NextResponse.json(
         { error: 'You already have a Lifetime Pass.' },
         { status: 409 }
@@ -105,6 +127,8 @@ export async function POST(request: Request) {
         phone,
         action: 'create',
         plan,
+        // Empty for the buyer's own pass; Make falls back to email.
+        recipientEmail: recipientEmail ?? '',
       }),
     })
   } catch {

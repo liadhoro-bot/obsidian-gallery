@@ -1,0 +1,119 @@
+/* Lifetime Pass dialog extras on top of premium-checkout.module.css. */
+
+.segment {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin-block-end: var(--og-space-4);
+  padding: 4px;
+  border: var(--og-border-width) solid color-mix(in srgb, var(--og-brass-700) 40%, transparent);
+  border-radius: var(--og-radius-m);
+  background: color-mix(in srgb, var(--og-ink-950) 5%, transparent);
+}
+
+.segmentButton {
+  min-height: 40px;
+  border: 0;
+  border-radius: calc(var(--og-radius-m) - 3px);
+  background: transparent;
+  color: var(--og-text-secondary);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.segmentButton[aria-selected='true'] {
+  background-image: var(--og-material-brass);
+  color: var(--og-ink-950);
+  box-shadow: var(--og-shadow-contact);
+}
+
+/* No leading icon here, unlike the checkout form's inputs. */
+.recipientInput {
+  padding-inline-start: 14px;
+}
+
+.recipientInput + p {
+  margin-block-end: var(--og-space-4);
+}
+
+.note {
+  margin: 0 0 var(--og-space-4);
+  color: var(--og-text-secondary);
+  font-size: 0.82rem;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.success {
+  margin: 0 0 var(--og-space-4);
+  padding: var(--og-space-3);
+  border-radius: var(--og-radius-m);
+  background: color-mix(in srgb, var(--og-success, #3f7d4e) 14%, transparent);
+  color: var(--og-text-primary);
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.gifts {
+  margin-block-start: var(--og-space-5);
+  padding-block-start: var(--og-space-4);
+  border-block-start: var(--og-border-width) solid color-mix(in srgb, var(--og-brass-700) 30%, transparent);
+}
+
+.giftsTitle {
+  margin: 0 0 var(--og-space-2);
+  color: var(--og-text-secondary);
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.giftList {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.giftList li {
+  display: flex;
+  min-width: 0;
+  justify-content: space-between;
+  gap: var(--og-space-3);
+}
+
+.giftDate {
+  flex-shrink: 0;
+  color: var(--og-text-secondary);
+  font-weight: 650;
+}
+
+/* Topper slot, same placement as the sale topper. */
+.slot {
+  position: relative;
+  z-index: 20;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: calc(env(safe-area-inset-top, 0px) + 10px) 16px 0;
+}
+
+.slot > * {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+/* The display font has no ₪ glyph; the UI font does. */
+.price {
+  font-family: var(--og-font-ui);
+  font-style: normal;
+  font-weight: 700;
+}

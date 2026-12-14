@@ -31,6 +31,10 @@ const SaleTopper = dynamic(
   () => import('../components/sale/sale-topper'),
   { ssr: false }
 )
+const LifetimeTopper = dynamic(
+  () => import('../components/lifetime/lifetime-topper'),
+  { ssr: false }
+)
 const PostHogUserIdentifier = dynamic(
   () => import('./posthog-user-identifier'),
   { ssr: false }
@@ -87,6 +91,7 @@ export default function ClientShell({
       {showMobileNav ? <OnboardingTour /> : null}
       {showMobileNav && !isLoggedOutNewsReader ? <EngageHost /> : null}
       {showMobileNav ? <SaleTopper /> : null}
+      {showMobileNav ? <LifetimeTopper /> : null}
       {/* Signed-in visits on pages without EngageHost (shared links, invites,
           onboarding) still count as app opens for ENGAGE. */}
       {!showMobileNav && hasSessionCookie && !pathname.startsWith('/login') && !pathname.startsWith('/auth') ? (
