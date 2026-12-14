@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { LIFETIME_PRICE_ILS, LIFETIME_YEARS } from '@/lib/subscription/plans'
+import { LIFETIME_PRICE_ILS } from '@/lib/subscription/plans'
 import PremiumCheckoutForm from '../upgrade/premium-checkout-form'
 import checkoutStyles from '../upgrade/premium-checkout.module.css'
 import styles from './lifetime.module.css'
@@ -98,8 +98,8 @@ export default function LifetimeDialog({
         <p className={checkoutStyles.eyebrow}>Founders only · ends {endsLabel}</p>
         <h2 id="lifetime-dialog-title" className={checkoutStyles.title}>Lifetime Premium</h2>
         <p className={checkoutStyles.body}>
-          One payment of ₪{LIFETIME_PRICE_ILS} for {LIFETIME_YEARS} years of Premium. Get it for
-          yourself, or give it to a friend.
+          One payment of ₪{LIFETIME_PRICE_ILS} for full Premium, for life. No renewals. Get it
+          for yourself, or give it to a friend.
         </p>
 
         <div className={checkoutStyles.planCard}>
@@ -107,7 +107,7 @@ export default function LifetimeDialog({
           <img src="/icon-192.png" alt="" className={checkoutStyles.planIcon} />
           <div className={checkoutStyles.planText}>
             <span className={checkoutStyles.planName}>Lifetime Pass</span>
-            <span className={checkoutStyles.planNote}>{LIFETIME_YEARS} years · no renewals</span>
+            <span className={checkoutStyles.planNote}>Full Premium · no renewals</span>
           </div>
           <span className={checkoutStyles.planPrice}>₪{LIFETIME_PRICE_ILS}</span>
         </div>

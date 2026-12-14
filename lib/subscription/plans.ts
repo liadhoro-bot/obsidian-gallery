@@ -8,7 +8,8 @@ export const MONTHLY_PRICE_ILS = 10
 /** Extra days of access after each monthly charge, so a late Grow charge never locks anyone out. */
 export const MONTHLY_GRACE_DAYS = 3
 
-// One-time ₪180 Lifetime Pass: 25 years of Premium. The Grow link comes from
+// One-time ₪180 Lifetime Pass. Users are told "lifetime"; paid_until is
+// stored LIFETIME_YEARS out only because the column needs a date. The Grow link comes from
 // the "lifetime" route of the Make scenario "OG - Monthly Create Payment Link".
 export const LIFETIME_PLAN_NAME = 'obsidian-gallery-lifetime'
 /** Kept for Founder's Pass holders so they stay recognisable as founders. */

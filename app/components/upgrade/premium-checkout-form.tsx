@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { PREMIUM_PRICE_ILS } from '@/lib/plan/limit-types'
 import { SALE, isSaleActive } from '@/lib/subscription/sale'
-import { LIFETIME_PRICE_ILS, LIFETIME_YEARS } from '@/lib/subscription/plans'
+import { LIFETIME_PRICE_ILS } from '@/lib/subscription/plans'
 import styles from './premium-checkout.module.css'
 
 // Must match the string posted from app/payment-success/page.tsx.
@@ -299,8 +299,8 @@ export default function PremiumCheckoutForm({
       {isLifetime ? (
         <p className={styles.saleTerms}>
           {giftTo
-            ? `One payment of ₪${LIFETIME_PRICE_ILS}. ${giftTo} gets Premium for ${LIFETIME_YEARS} years.`
-            : `One payment of ₪${LIFETIME_PRICE_ILS}. Premium for ${LIFETIME_YEARS} years, no renewals.`}
+            ? `One payment of ₪${LIFETIME_PRICE_ILS}. ${giftTo} gets Lifetime Premium.`
+            : `One payment of ₪${LIFETIME_PRICE_ILS}. Lifetime Premium, no renewals.`}
         </p>
       ) : null}
 

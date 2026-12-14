@@ -263,7 +263,9 @@ export async function hasUncancelledMonthlyPlan(rawEmail: string | null | undefi
 }
 
 // ---------------------------------------------------------------------------
-// Lifetime Pass (one-time ₪180, 25 years of Premium)
+// Lifetime Pass (one-time ₪180, Premium for the life of the app).
+// paid_until is set 25 years out only because the column needs a date;
+// never show that date or the 25 years to users.
 // ---------------------------------------------------------------------------
 
 export type LifetimeEligibility = {
@@ -399,7 +401,7 @@ export async function recordLifetimePayment(
     buyer === recipient
       ? `${buyer} bought a Lifetime Pass.`
       : `${buyer} bought a Lifetime Pass for ${recipient}.`,
-    `Premium until ${formatDate(paidUntil)}.`,
+    'Lifetime Premium is active.',
     '',
     `Grow transaction: ${notice.transactionId}`,
     `Sum: ${notice.sum ?? 'unknown'}`,
@@ -588,7 +590,11 @@ export async function getPlanSummary(user: { email?: string | null }): Promise<P
       label: plan.label,
       badge: isRecurring && canceled ? 'Cancelled' : 'Active',
       priceLabel: plan.priceLabel,
-      detail: neverEnds ? 'No end date.' : `Premium until ${formatDate(row.paid_until)}`,
+      detail: isLifetimePlanName(row.plan_name)
+        ? 'Lifetime Premium, no renewals.'
+        : neverEnds
+          ? 'No end date.'
+          : `Premium until ${formatDate(row.paid_until)}`,
       canCancel: false,
       canUpgrade: false,
     }

@@ -5,7 +5,6 @@ import { useEffect, useState } from 'react'
 import { OgTopper } from '@/src/components/v3'
 import {
   LIFETIME_PRICE_ILS,
-  LIFETIME_YEARS,
   isLifetimeOfferOpen,
 } from '@/lib/subscription/plans'
 import LifetimeDialog, { fetchLifetimeInfo, type LifetimeInfo } from './lifetime-dialog'
@@ -83,8 +82,8 @@ export default function LifetimeTopper() {
             title={info.hasLifetime ? 'Give Lifetime Premium' : 'Founders only: Lifetime Premium'}
             subtitle={
               <>
-                <span className={styles.price}>₪{LIFETIME_PRICE_ILS}</span> once for {LIFETIME_YEARS}{' '}
-                years of Premium{info.hasLifetime ? ', for a friend' : ''}. Ends Saturday.
+                <span className={styles.price}>₪{LIFETIME_PRICE_ILS}</span> once
+                {info.hasLifetime ? ', as a gift for a friend' : ', for you or as a gift'}. Ends Saturday.
               </>
             }
             cta={{ label: info.hasLifetime ? 'GIVE ONE' : 'GET IT', onClick: () => setOpen(true) }}
