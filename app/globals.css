@@ -1658,11 +1658,45 @@ button:disabled {
   aspect-ratio: 9 / 16;
 }
 
-/* Instagram's player adds its own header and buttons, so it needs the width. */
-.recipe-guide-video-card[data-provider='instagram'] .recipe-guide-video-frame {
+/* Only Instagram needs the extra box: its frame is sized from the space left. */
+.recipe-guide-video-stage {
+  display: contents;
+}
+
+.recipe-guide-video-card[data-provider='instagram'] .recipe-guide-video-stage {
+  display: grid;
   width: 100%;
-  aspect-ratio: auto;
-  background-color: white;
+  min-height: 0;
+  flex: 0 1 auto;
+  aspect-ratio: 1 / var(--video-pane-ratio);
+  container-type: size;
+  place-items: center;
+}
+
+/* The frame is exactly the video; the post's 54px header and the buttons under
+   the video fall outside it and are cut off. */
+.recipe-guide-video-card[data-provider='instagram'] .recipe-guide-video-frame {
+  width: min(100cqw, calc(100cqh / var(--video-pane-ratio)));
+  aspect-ratio: 1 / var(--video-pane-ratio);
+  container-type: inline-size;
+  /* clip, not hidden: nothing may scroll the cropped parts into view. */
+  overflow: clip;
+}
+
+/* Laid out 400px wide and scaled to fit, because in a narrower player the
+   header wraps and grows. Videos taller than 4:5 sit between black bars in
+   Instagram's pane, so only their own width (--video-width) is shown.
+   tan(atan2()) turns the two widths into a number; 1.006 hides rounding gaps. */
+.recipe-guide-video-card[data-provider='instagram'] .recipe-guide-video-iframe {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 400px;
+  max-width: none;
+  height: 760px;
+  --video-width: calc(400px * min(1, 1.25 / var(--video-pane-ratio)));
+  transform: scale(calc(1.006 * tan(atan2(100cqw, var(--video-width)))))
+    translate(calc((var(--video-width) - 400px) / 2), -54px);
+  transform-origin: 0 0;
 }
 
 .recipe-guide-video-card[data-tall] .recipe-guide-video-title {
@@ -1670,12 +1704,17 @@ button:disabled {
   line-height: 1.25;
 }
 
+/* A tall video leaves little room, so it goes to the text, not the spacing. */
+.recipe-guide-video-card[data-tall] .recipe-guide-video-card-copy {
+  padding-block: 2px;
+}
+
 .recipe-guide-video-card[data-tall] .recipe-guide-video-description {
   flex: 0 0 auto;
 }
 
 .recipe-guide-video-card[data-tall] .recipe-guide-video-description-copy {
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 5;
 }
 
 .recipe-guide-video-meta {
@@ -1769,23 +1808,32 @@ button:disabled {
   white-space: nowrap;
 }
 
+.recipe-guide-video-open {
+  display: inline-flex;
+  min-height: 34px;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  margin-inline-start: auto;
+  border: 1px solid color-mix(in srgb, var(--og-brass-500) 46%, var(--og-walnut-950));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--og-ink-950) 72%, var(--og-walnut-700));
+  color: var(--og-paper-50);
+  padding: 0 14px;
+  font-family: var(--font-og-sans), sans-serif;
+  font-size: clamp(0.7rem, 2.6cqw, 0.82rem);
+  font-weight: 800;
+  line-height: 1;
+  text-decoration: none;
+  text-shadow: none;
+  white-space: nowrap;
+}
+
 .recipe-guide-video-description {
   display: grid;
   align-items: start;
   gap: clamp(8px, 2cqw, 12px);
   padding: clamp(2px, 0.7cqw, 4px) clamp(9px, 2.6cqw, 15px) 0;
-}
-
-.recipe-guide-video-description-divider {
-  height: 1px;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    color-mix(in srgb, var(--og-walnut-700) 26%, transparent) 16%,
-    color-mix(in srgb, var(--og-walnut-700) 30%, transparent) 50%,
-    color-mix(in srgb, var(--og-walnut-700) 26%, transparent) 84%,
-    transparent
-  );
 }
 
 .recipe-guide-video-description-copy {
@@ -2157,6 +2205,7 @@ button:disabled {
 .recipe-guide-alt-theme-title { font-size: clamp(.9rem, var(--title-size, 5.8cqw), 2.4rem); }
 .recipe-guide-paint-list-title { font-size: clamp(1rem, var(--title-size, 6.8cqw), 3rem); }
 .recipe-guide-video-card-title { font-size: clamp(1rem, var(--title-size, 5.8cqw), 2.62rem); }
+.recipe-guide-video-card[data-tall] .recipe-guide-video-card-title { font-size: clamp(.9rem, var(--title-size, 4.8cqw), 2rem); }
 
 .recipe-guide-title,
 .recipe-guide-title-compact {

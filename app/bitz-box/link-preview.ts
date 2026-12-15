@@ -3,7 +3,7 @@
 // page's Open Graph tags. Instagram/Facebook usually hide those behind a
 // login wall, so those links often save with just the provider and address.
 
-import { parseVideoLink } from '../../lib/video-links'
+import { instagramPaneRatio, parseVideoLink } from '../../lib/video-links'
 
 export type LinkProvider =
   | 'youtube'
@@ -20,6 +20,8 @@ export type LinkPreview = {
   title: string | null
   authorName: string | null
   thumbnailUrl: string | null
+  // Instagram only: height / width of the video inside its player.
+  paneRatio?: number | null
 }
 
 const FETCH_TIMEOUT_MS = 5000
@@ -266,6 +268,7 @@ async function fetchInstagramEmbed(url: string) {
       authorName: author ? decodeEntities(author) : null,
       title: captionTitle(caption),
       caption,
+      paneRatio: instagramPaneRatio(html),
     }
   } catch {
     return null
@@ -349,6 +352,7 @@ export async function getLinkPreview(rawUrl: string): Promise<LinkPreview | null
   // tags (when it shows them at all) read 'Warhammer on Instagram: "…"'.
   if (provider === 'instagram') {
     const embed = await fetchInstagramEmbed(normalized)
+    preview.paneRatio = embed?.paneRatio ?? null
     if (embed?.thumbnailUrl) {
       preview.thumbnailUrl = embed.thumbnailUrl
       preview.authorName = embed.authorName

@@ -6,7 +6,7 @@
 
 import Image from 'next/image'
 import { useMemo, useState } from 'react'
-import type { ChangeEvent, Dispatch, SetStateAction } from 'react'
+import type { ChangeEvent, CSSProperties, Dispatch, SetStateAction } from 'react'
 import PaintPickerDialog, {
   type PaintPickerPaint,
 } from '../../../components/paints/paint-picker-dialog'
@@ -646,8 +646,22 @@ export function CardEditorSheet({
             </label>
             {card.videoUrl?.trim() ? (
               video.embedUrl ? (
-                <div className={styles.videoPreview} data-tall={video.isTall || undefined}>
-                  <iframe src={video.embedUrl} title="Video preview" allowFullScreen />
+                <div
+                  className={styles.videoPreview}
+                  data-tall={video.isTall || undefined}
+                  data-cropped={video.paneRatio ? true : undefined}
+                  style={
+                    video.paneRatio
+                      ? ({ aspectRatio: 1 / video.paneRatio, '--video-pane-ratio': video.paneRatio } as CSSProperties)
+                      : undefined
+                  }
+                >
+                  <iframe
+                    src={video.embedUrl}
+                    title="Video preview"
+                    allowFullScreen
+                    scrolling={video.paneRatio ? 'no' : undefined}
+                  />
                 </div>
               ) : (
                 <p className={styles.videoPreviewError}>

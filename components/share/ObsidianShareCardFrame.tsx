@@ -5,10 +5,12 @@ export function ObsidianShareCardFrame({
   children,
   showBrandMark = false,
   brandMarkHref = '/',
+  showCorners = true,
 }: {
   children: ReactNode
   showBrandMark?: boolean
   brandMarkHref?: string | null
+  showCorners?: boolean
 }) {
   return (
     <article className="recipe-guide-card relative isolate flex h-full w-full overflow-hidden border">
@@ -16,10 +18,14 @@ export function ObsidianShareCardFrame({
       <div className="recipe-guide-card-fiber pointer-events-none absolute inset-0 -z-10" />
       <div className="recipe-guide-card-outer-line pointer-events-none absolute inset-[9px] rounded-[20px]" />
       <div className="recipe-guide-card-inner-line pointer-events-none absolute inset-[15px] rounded-[16px]" />
-      <ObsidianShareCorner className="left-[21px] top-[21px]" />
-      <ObsidianShareCorner className="right-[21px] top-[21px] rotate-90" />
-      <ObsidianShareCorner className="bottom-[21px] right-[21px] rotate-180" />
-      <ObsidianShareCorner className="bottom-[21px] left-[21px] -rotate-90" />
+      {showCorners ? (
+        <>
+          <ObsidianShareCorner className="left-[21px] top-[21px]" />
+          <ObsidianShareCorner className="right-[21px] top-[21px] rotate-90" />
+          <ObsidianShareCorner className="bottom-[21px] right-[21px] rotate-180" />
+          <ObsidianShareCorner className="bottom-[21px] left-[21px] -rotate-90" />
+        </>
+      ) : null}
       <div className="relative z-10 flex min-h-0 w-full flex-col">{children}</div>
       {showBrandMark ? (
         <ObsidianShareBrandMark href={brandMarkHref} />

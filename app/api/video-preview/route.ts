@@ -15,7 +15,7 @@ export async function GET(request: Request) {
   const found = Boolean(preview?.title || preview?.authorName) && Boolean(parseVideoLink(url)?.embedUrl)
 
   return NextResponse.json(
-    { url, title: preview?.title ?? null, authorName: preview?.authorName ?? null },
+    { url, title: preview?.title ?? null, authorName: preview?.authorName ?? null, paneRatio: preview?.paneRatio ?? null },
     {
       headers: {
         // A miss is often the platform rate-limiting us, so try again soon.

@@ -750,7 +750,7 @@ export function RecipeGuideVideoCard({
   videoUrl: string | null
   showBrandMark?: boolean
 }) {
-  const { link, embedUrl, isTall, metadata, isLoading } = useVideoEmbed(videoUrl)
+  const { link, embedUrl, isTall, paneRatio, metadata, isLoading } = useVideoEmbed(videoUrl)
   const provider = link ? videoProviderLabels[link.provider] : null
   const videoTitle = metadata?.title || (provider ? `${provider} video` : 'No video linked')
   const creator = metadata?.authorName || (isLoading ? 'Loading creator' : provider ?? 'Add a video link')
@@ -763,30 +763,37 @@ export function RecipeGuideVideoCard({
   const footerText = description.trim()
 
   return (
-    <ObsidianShareCardFrame showBrandMark={showBrandMark}>
+    <ObsidianShareCardFrame showBrandMark={showBrandMark} showCorners={false}>
       <section
         className="recipe-guide-video-card min-h-0 flex-1"
         data-tall={isTall || undefined}
         data-provider={link?.provider}
       >
-        <div className="recipe-guide-video-frame relative shrink-0 overflow-hidden">
-          {embedUrl ? (
-            <iframe
-              src={embedUrl}
-              title={videoTitle}
-              className="recipe-guide-video-iframe"
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-              allowFullScreen
-            />
-          ) : (
-            <div className="recipe-guide-video-empty grid h-full place-items-center text-center font-serif">
-              {!link ? 'No video linked yet.' : isLoading ? 'Loading video…' : `This video only plays on ${provider}.`}
-            </div>
-          )}
+        <div
+          className="recipe-guide-video-stage"
+          style={paneRatio ? ({ '--video-pane-ratio': paneRatio } as CSSProperties) : undefined}
+        >
+          <div className="recipe-guide-video-frame relative shrink-0 overflow-hidden">
+            {embedUrl ? (
+              <iframe
+                src={embedUrl}
+                title={videoTitle}
+                className="recipe-guide-video-iframe"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                allowFullScreen
+                scrolling={paneRatio ? 'no' : undefined}
+              />
+            ) : (
+              <div className="recipe-guide-video-empty grid h-full place-items-center text-center font-serif">
+                {!link ? 'No video linked yet.' : isLoading ? 'Loading video…' : `This video only plays on ${provider}.`}
+              </div>
+            )}
+          </div>
         </div>
         <section className="recipe-guide-video-meta shrink-0">
-          {/* Cards made from a saved video start out with its title; say it once. */}
-          {videoTitle.trim() !== title.trim() ? (
+          {/* Cards made from a saved video start out with its title; say it once,
+              and skip the stand-in ('Instagram video') when it has none. */}
+          {(metadata?.title || !link) && videoTitle.trim() !== title.trim() ? (
             <h3 className="recipe-guide-video-title font-serif">
               {videoTitle}
             </h3>
@@ -810,25 +817,27 @@ export function RecipeGuideVideoCard({
             ) : null}
             {link && link.provider !== 'youtube' ? (
               <a
-                className="recipe-guide-video-duration font-serif"
+                className="recipe-guide-video-open"
                 href={link.url}
                 target="_blank"
                 rel="noopener noreferrer"
               >
                 Open on {provider}
+                <span aria-hidden="true">↗</span>
               </a>
             ) : null}
           </div>
         </section>
         <section className="recipe-guide-video-card-copy shrink-0 text-center">
-          <ObsidianShareOrnament />
-          <h2 className="recipe-guide-video-card-title font-serif" style={titleSizing(title || 'Tutorial Video', 6.2, 3)}>
+          <h2
+            className="recipe-guide-video-card-title font-serif"
+            style={titleSizing(title || 'Tutorial Video', isTall ? 4.8 : 5.6, 3)}
+          >
             {title || 'Tutorial Video'}
           </h2>
         </section>
         {footerText ? (
           <section className="recipe-guide-video-description min-h-0 flex-1">
-            <div className="recipe-guide-video-description-divider" aria-hidden="true" />
             <p className="recipe-guide-video-description-copy" {...multilineCopyProps(footerText)}>
               {footerText}
             </p>

@@ -959,6 +959,24 @@
   border: 0;
 }
 
+/* Instagram: show only the video, as on the card (see globals.css). */
+.videoPreview[data-cropped] {
+  container-type: inline-size;
+  /* clip, not hidden: nothing may scroll the cropped parts into view. */
+  overflow: clip;
+}
+
+.videoPreview[data-cropped] iframe {
+  inset: 0 auto auto 0;
+  width: 400px;
+  max-width: none;
+  height: 760px;
+  --video-width: calc(400px * min(1, 1.25 / var(--video-pane-ratio)));
+  transform: scale(calc(1.006 * tan(atan2(100cqw, var(--video-width)))))
+    translate(calc((var(--video-width) - 400px) / 2), -54px);
+  transform-origin: 0 0;
+}
+
 .videoPreviewError {
   border: var(--og-border-width) solid color-mix(in srgb, var(--og-status-warning) 54%, transparent);
   border-radius: var(--og-radius-s);

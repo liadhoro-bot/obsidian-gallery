@@ -100,6 +100,20 @@ export function parseVideoLink(value: string | null | undefined): VideoLink | nu
   return null
 }
 
+// Instagram's player is a whole post: a 54px header, the video across the full
+// width, then buttons and comments. Cards show only the video, so they need its
+// height / width. Instagram's own pane stops at 4:5: a taller video plays there
+// between black bars (cropped off too), while one it won't play on other sites
+// shows a cover that fills the pane.
+export const instagramTallestRatio = 1.25
+
+export function instagramPaneRatio(embedHtml: string) {
+  const size = embedHtml.match(/dimensions\\*":\{\\*"height\\*":(\d+),\\*"width\\*":(\d+)/)
+  const ratio = size ? Number(size[1]) / Number(size[2]) : NaN
+  if (!Number.isFinite(ratio) || ratio <= 0) return null
+  return embedHtml.includes('WatchOnInstagram') ? Math.min(ratio, instagramTallestRatio) : ratio
+}
+
 // The first playable link inside a card's text ("Watch: https://…").
 export function findVideoUrl(text: string | null | undefined) {
   for (const match of text?.match(/https?:\/\/\S+/gi) ?? []) {

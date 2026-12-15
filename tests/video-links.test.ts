@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { findVideoUrl, parseVideoLink } from '../lib/video-links'
+import { findVideoUrl, instagramPaneRatio, parseVideoLink } from '../lib/video-links'
 
 test('each platform link becomes its official embed player', () => {
   const embeds: [string, string, boolean][] = [
@@ -54,4 +54,13 @@ test('a card that only mentions a video gives up its link', () => {
     'https://www.instagram.com/reel/Cx1/'
   )
   assert.equal(findVideoUrl('See https://example.com/a'), null)
+})
+
+test("Instagram's player is cropped to the video, or to its 4:5 cover when it won't play", () => {
+  const page = (height: number, width: number) => `{\\"dimensions\\":{\\"height\\":${height},\\"width\\":${width}}`
+  assert.equal(instagramPaneRatio(page(640, 640)), 1)
+  assert.equal(instagramPaneRatio(page(360, 640)), 0.5625)
+  assert.equal(instagramPaneRatio(page(960, 540)), 960 / 540)
+  assert.equal(instagramPaneRatio(page(960, 540) + '<span class="WatchOnInstagram">'), 1.25)
+  assert.equal(instagramPaneRatio('<html>Log in</html>'), null)
 })

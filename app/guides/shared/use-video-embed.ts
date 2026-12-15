@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { parseVideoLink } from '@/lib/video-links'
+import { instagramTallestRatio, parseVideoLink } from '@/lib/video-links'
 
 type VideoMetadata = {
   title: string
@@ -10,6 +10,7 @@ type VideoMetadata = {
   durationLabel: string
   // Set when the server had to follow a share link to find the video.
   url: string
+  paneRatio: number | null
 }
 
 const metadataCache = new Map<string, VideoMetadata | null>()
@@ -25,7 +26,7 @@ export function useVideoEmbed(videoUrl: string | null | undefined) {
     if (link.provider === 'youtube') {
       return link.youtubeId ? `/api/youtube-oembed?videoId=${encodeURIComponent(link.youtubeId)}` : null
     }
-    return `/api/video-preview?url=${encodeURIComponent(link.url)}`
+    return `/api/video-preview?v=2&url=${encodeURIComponent(link.url)}`
   }, [link])
   const [loaded, setLoaded] = useState<{ metadataUrl: string; metadata: VideoMetadata | null } | null>(null)
 
@@ -44,6 +45,7 @@ export function useVideoEmbed(videoUrl: string | null | undefined) {
                 authorAvatarUrl: text(data.authorAvatarUrl),
                 durationLabel: text(data.durationLabel),
                 url: text(data.url),
+                paneRatio: typeof data.paneRatio === 'number' ? data.paneRatio : null,
               }
             : null
         metadataCache.set(metadataUrl, metadata)
@@ -68,6 +70,8 @@ export function useVideoEmbed(videoUrl: string | null | undefined) {
     link,
     embedUrl: link?.embedUrl ?? resolved?.embedUrl ?? null,
     isTall: resolved?.isTall ?? link?.isTall ?? false,
+    // Set for Instagram, whose player has to be cropped down to the video.
+    paneRatio: link?.provider === 'instagram' ? metadata?.paneRatio ?? instagramTallestRatio : null,
     metadata,
     isLoading,
   }
