@@ -945,6 +945,12 @@
   background-color: var(--og-walnut-950);
 }
 
+.videoPreview[data-tall] {
+  width: min(100%, 340px);
+  margin-inline: auto;
+  aspect-ratio: 9 / 16;
+}
+
 .videoPreview iframe {
   position: absolute;
   inset: 0;

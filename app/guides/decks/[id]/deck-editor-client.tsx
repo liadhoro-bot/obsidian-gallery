@@ -1296,7 +1296,7 @@ function renderDeckPreviewCard({
               <RecipeGuideVideoCard
                 title={card.title}
                 description={card.body}
-                youtubeUrl={card.videoUrl}
+                videoUrl={card.videoUrl}
               />
             ) : card.template === 'theme' ? (
               <RecipeGuideThemeStepCard

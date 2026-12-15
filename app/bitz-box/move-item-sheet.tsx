@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, useTransition } from 'react'
 import { OgDialog, OgDialogAction } from '@/src/components/v3'
 import { addBitToGuide, loadMoveTargets, loadMyGuides, moveItem, type GuideFolderOption, type GuideOption } from './actions'
 import type { BitzItem, BitzKind, BitzTarget, MoveTargets } from './bitz-types'
+import { parseVideoLink } from '@/lib/video-links'
 import styles from './move-item-sheet.module.css'
 
 const kindLabel: Record<BitzKind, string> = {
@@ -15,7 +16,7 @@ const kindLabel: Record<BitzKind, string> = {
 
 type Tab = BitzTarget['type'] | 'guide'
 
-export type AddedToGuide = { guideId: string; guideTitle: string; guideCount: number; cardName: string }
+export type AddedToGuide = { guideId: string; guideTitle: string; guideCount: number; cardName: string; isNew: boolean }
 
 // What the item becomes once it lands, so filing is never a guess.
 function becomesText(kind: BitzKind, type: BitzTarget['type'], inspiration: boolean) {
@@ -30,9 +31,11 @@ function guideCardText(item: BitzItem) {
   if (item.kind === 'note') return 'Becomes a Step card at the end of the guide.'
   if (item.kind === 'paints') return 'Becomes a Paints card at the end of the guide.'
   if (item.kind === 'picture') return 'Becomes a Big Image card at the end of the guide.'
-  if (item.provider === 'youtube') return 'Becomes a Video card at the end of the guide.'
+  const video = parseVideoLink(item.url)
+  if (video?.provider === 'instagram' && item.linkKind !== 'video') return 'A video becomes a Video card, a photo a Big Image card with the link in its notes.'
+  if (video) return 'Becomes a Video card at the end of the guide.'
   return item.thumbnailUrl
-    ? 'Becomes a Big Image card with the link in its notes (only YouTube plays inside a Video card).'
+    ? 'Becomes a Big Image card with the link in its notes.'
     : 'Becomes a Step card with the link in its notes.'
 }
 
@@ -186,7 +189,7 @@ export default function MoveItemSheet({
           return
         }
         guidesCache = null
-        onAddedToGuide?.(result)
+        onAddedToGuide?.({ ...result, isNew: newGuide })
         onClose()
       })
       return

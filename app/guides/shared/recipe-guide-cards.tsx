@@ -2,7 +2,7 @@
 
 import Image from 'next/image'
 import type { CSSProperties, ReactNode } from 'react'
-import { useEffect, useId, useMemo, useState } from 'react'
+import { useId } from 'react'
 import {
   ObsidianShareCardFrame,
   ObsidianShareDividerLabel,
@@ -11,6 +11,8 @@ import {
   ObsidianShareStepIcon,
   ObsidianShareTitle,
 } from '@/components/share/ObsidianShareCardFrame'
+import { videoProviderLabels } from '@/lib/video-links'
+import { useVideoEmbed } from './use-video-embed'
 import type { Recipe, RecipeImage, RecipeStep, StepPaintLink } from './types'
 
 type RecipeGuidePaint = NonNullable<StepPaintLink['paint']> & {
@@ -45,103 +47,6 @@ function titleSizing(title: string, base: number, minimum: number) {
     '--title-len': length,
     '--title-size': `${Math.max(minimum, Math.min(base, 170 / length))}cqw`,
   } as CSSProperties
-}
-
-function getYoutubeVideoId(url: string | null) {
-  if (!url) return null
-
-  try {
-    const parsed = new URL(url)
-
-    if (parsed.hostname.includes('youtu.be')) {
-      return parsed.pathname.replace('/', '') || null
-    }
-
-    if (parsed.hostname.includes('youtube.com')) {
-      const watchId = parsed.searchParams.get('v')
-      if (watchId) return watchId
-
-      if (parsed.pathname.startsWith('/shorts/')) {
-        return parsed.pathname.split('/')[2] || null
-      }
-
-      if (parsed.pathname.startsWith('/embed/')) {
-        return parsed.pathname.split('/')[2] || null
-      }
-    }
-
-    return null
-  } catch {
-    return null
-  }
-}
-
-function getYoutubeEmbedUrl(url: string | null) {
-  const id = getYoutubeVideoId(url)
-  return id ? `https://www.youtube.com/embed/${id}` : null
-}
-
-type YoutubeOembedMetadata = {
-  title: string
-  authorName: string
-  authorUrl: string
-  authorAvatarUrl: string
-  durationLabel: string
-}
-
-const youtubeMetadataCache = new Map<string, YoutubeOembedMetadata | null>()
-
-function getYoutubeOembedUrl(url: string | null) {
-  const id = getYoutubeVideoId(url)
-  return id ? `/api/youtube-oembed?videoId=${encodeURIComponent(id)}` : null
-}
-
-function useYoutubeMetadata(url: string | null) {
-  const oembedUrl = useMemo(() => getYoutubeOembedUrl(url), [url])
-  const [loadedMetadata, setLoadedMetadata] = useState<{
-    oembedUrl: string
-    metadata: YoutubeOembedMetadata | null
-  } | null>(null)
-
-  useEffect(() => {
-    if (!oembedUrl) return
-
-    if (youtubeMetadataCache.has(oembedUrl)) return
-
-    const controller = new AbortController()
-
-    fetch(oembedUrl, { signal: controller.signal })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((data) => {
-        if (!data || typeof data !== 'object') {
-          youtubeMetadataCache.set(oembedUrl, null)
-          setLoadedMetadata({ oembedUrl, metadata: null })
-          return
-        }
-
-        const nextMetadata = {
-          title: typeof data.title === 'string' ? data.title : '',
-          authorName: typeof data.authorName === 'string' ? data.authorName : '',
-          authorUrl: typeof data.authorUrl === 'string' ? data.authorUrl : '',
-          authorAvatarUrl: typeof data.authorAvatarUrl === 'string' ? data.authorAvatarUrl : '',
-          durationLabel: typeof data.durationLabel === 'string' ? data.durationLabel : '',
-        }
-
-        youtubeMetadataCache.set(oembedUrl, nextMetadata)
-        setLoadedMetadata({ oembedUrl, metadata: nextMetadata })
-      })
-      .catch((error: unknown) => {
-        if (error instanceof DOMException && error.name === 'AbortError') return
-        youtubeMetadataCache.set(oembedUrl, null)
-        setLoadedMetadata({ oembedUrl, metadata: null })
-      })
-
-    return () => controller.abort()
-  }, [oembedUrl])
-
-  if (!oembedUrl) return null
-  if (youtubeMetadataCache.has(oembedUrl)) return youtubeMetadataCache.get(oembedUrl) ?? null
-  return loadedMetadata?.oembedUrl === oembedUrl ? loadedMetadata.metadata : null
 }
 
 function CoverStat({
@@ -837,29 +742,33 @@ export function RecipeGuidePaintsCard({
 export function RecipeGuideVideoCard({
   title,
   description,
-  youtubeUrl,
+  videoUrl,
   showBrandMark = false,
 }: {
   title: string
   description: string
-  youtubeUrl: string | null
+  videoUrl: string | null
   showBrandMark?: boolean
 }) {
-  const embedUrl = getYoutubeEmbedUrl(youtubeUrl)
-  const metadata = useYoutubeMetadata(youtubeUrl)
-  const videoTitle = metadata?.title || (embedUrl ? 'YouTube tutorial video' : 'No video linked')
-  const creator = metadata?.authorName || (embedUrl ? 'Loading creator' : 'Add a YouTube link')
+  const { link, embedUrl, isTall, metadata, isLoading } = useVideoEmbed(videoUrl)
+  const provider = link ? videoProviderLabels[link.provider] : null
+  const videoTitle = metadata?.title || (provider ? `${provider} video` : 'No video linked')
+  const creator = metadata?.authorName || (isLoading ? 'Loading creator' : provider ?? 'Add a video link')
   const durationLabel = metadata?.durationLabel || null
   const authorAvatarUrl = metadata?.authorAvatarUrl ?? null
   const creatorAvatarUrl = isUsableImageUrl(authorAvatarUrl)
     ? authorAvatarUrl
     : null
-  const creatorInitial = creator.trim().charAt(0).toUpperCase() || 'Y'
+  const creatorInitial = creator.trim().charAt(0).toUpperCase() || 'V'
   const footerText = description.trim()
 
   return (
     <ObsidianShareCardFrame showBrandMark={showBrandMark}>
-      <section className="recipe-guide-video-card min-h-0 flex-1">
+      <section
+        className="recipe-guide-video-card min-h-0 flex-1"
+        data-tall={isTall || undefined}
+        data-provider={link?.provider}
+      >
         <div className="recipe-guide-video-frame relative shrink-0 overflow-hidden">
           {embedUrl ? (
             <iframe
@@ -871,14 +780,17 @@ export function RecipeGuideVideoCard({
             />
           ) : (
             <div className="recipe-guide-video-empty grid h-full place-items-center text-center font-serif">
-              No video linked yet.
+              {!link ? 'No video linked yet.' : isLoading ? 'Loading video…' : `This video only plays on ${provider}.`}
             </div>
           )}
         </div>
         <section className="recipe-guide-video-meta shrink-0">
-          <h3 className="recipe-guide-video-title font-serif">
-            {videoTitle}
-          </h3>
+          {/* Cards made from a saved video start out with its title; say it once. */}
+          {videoTitle.trim() !== title.trim() ? (
+            <h3 className="recipe-guide-video-title font-serif">
+              {videoTitle}
+            </h3>
+          ) : null}
           <div className="recipe-guide-video-byline">
             <p className="recipe-guide-video-creator">
               <span
@@ -895,6 +807,16 @@ export function RecipeGuideVideoCard({
               <span className="recipe-guide-video-duration font-serif">
                 {durationLabel}
               </span>
+            ) : null}
+            {link && link.provider !== 'youtube' ? (
+              <a
+                className="recipe-guide-video-duration font-serif"
+                href={link.url}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Open on {provider}
+              </a>
             ) : null}
           </div>
         </section>

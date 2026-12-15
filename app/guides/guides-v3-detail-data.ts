@@ -2,6 +2,7 @@ import { EMPTY_DECK_DESCRIPTION, forGuide, isGuideOwnedCard, parseGuideCardLayou
 import { selectDifficultyCompatible } from './select-difficulty-compatible'
 import { loadRecipeSteps } from './load-recipe-steps'
 import { cache } from 'react'
+import { parseVideoLink } from '../../lib/video-links'
 import { createClient } from '../../utils/supabase/server'
 import { createSharedReadClient } from './shared-read-client'
 import { getRecipeSocialState } from '../components/social/data'
@@ -180,20 +181,8 @@ function clean(value: string | null | undefined, fallback: string) {
   return trimmed || fallback
 }
 
-function isYoutubeUrl(value: string | null | undefined) {
-  const trimmed = value?.trim()
-  if (!trimmed) return false
-
-  try {
-    const parsed = new URL(trimmed)
-    return (
-      parsed.hostname === 'youtube.com' ||
-      parsed.hostname.endsWith('.youtube.com') ||
-      parsed.hostname === 'youtu.be'
-    )
-  } catch {
-    return false
-  }
+function isVideoUrl(value: string | null | undefined) {
+  return parseVideoLink(value) !== null
 }
 
 const deckCardMetaPrefix = 'OG_DECK_CARD_META:'
@@ -238,7 +227,7 @@ function parseDeckCardInstructions(value: string | null | undefined) {
     const body = rest.join('\n').replace(/^\s+/, '')
     const youtubeUrl =
       typeof metadata.youtubeUrl === 'string' &&
-      isYoutubeUrl(metadata.youtubeUrl)
+      isVideoUrl(metadata.youtubeUrl)
         ? metadata.youtubeUrl
         : null
 
@@ -471,7 +460,7 @@ async function loadDeckDetail(supabase: DetailClient, deckId: string, userId: st
     const paints = Array.from(paintsById.values())
 
     const normalizedSteps = typedSteps.map((step, index) => {
-      const hasCompatVideoUrl = isYoutubeUrl(step.image_url)
+      const hasCompatVideoUrl = isVideoUrl(step.image_url)
       const parsedInstructions = parseDeckCardInstructions(step.instructions)
       const template =
         step.card_template ??

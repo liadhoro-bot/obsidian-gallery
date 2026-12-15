@@ -469,3 +469,22 @@
 .deckTitle { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
 .deckRow { flex-wrap: wrap; }
 .deckRow > a:first-child { flex-basis: 100%; }
+
+/* View and Edit sit on the walnut, so they need light ink and a button face. */
+.actionRow {
+  display: flex;
+  gap: 12px;
+  padding-block: 12px;
+}
+
+.actionRow a {
+  flex: 1;
+  min-height: 44px;
+  border-color: color-mix(in srgb, var(--og-brass-700) 84%, var(--og-ink-950));
+  background-color: var(--og-walnut-950);
+  background-image: var(--og-material-ebonized-control);
+  background-size: 100% 100%, 180px auto, 100% 100%;
+  color: var(--og-paper-100);
+  font-size: 0.875rem;
+  box-shadow: var(--og-shadow-control-built);
+}

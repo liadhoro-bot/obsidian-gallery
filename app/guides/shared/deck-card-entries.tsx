@@ -125,7 +125,7 @@ export function deckCardEntries(deck: GuidesV3DeckDetail) {
           <RecipeGuideVideoCard
             title={step.title}
             description={step.instructions}
-            youtubeUrl={step.videoUrl}
+            videoUrl={step.videoUrl}
           />
         ) : step.template === 'paints' ? (
           <RecipeGuidePaintsCard

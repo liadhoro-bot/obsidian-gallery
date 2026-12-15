@@ -1648,6 +1648,36 @@ button:disabled {
   font-size: clamp(0.82rem, 3.2cqw, 1.02rem);
 }
 
+/* Shorts, reels and TikToks: the player takes the height the text leaves. */
+.recipe-guide-video-card[data-tall] .recipe-guide-video-frame {
+  flex: 1 1 0;
+  width: auto;
+  min-height: 0;
+  max-width: 100%;
+  margin-inline: auto;
+  aspect-ratio: 9 / 16;
+}
+
+/* Instagram's player adds its own header and buttons, so it needs the width. */
+.recipe-guide-video-card[data-provider='instagram'] .recipe-guide-video-frame {
+  width: 100%;
+  aspect-ratio: auto;
+  background-color: white;
+}
+
+.recipe-guide-video-card[data-tall] .recipe-guide-video-title {
+  -webkit-line-clamp: 1;
+  line-height: 1.25;
+}
+
+.recipe-guide-video-card[data-tall] .recipe-guide-video-description {
+  flex: 0 0 auto;
+}
+
+.recipe-guide-video-card[data-tall] .recipe-guide-video-description-copy {
+  -webkit-line-clamp: 2;
+}
+
 .recipe-guide-video-meta {
   display: grid;
   gap: clamp(5px, 1.3cqw, 8px);

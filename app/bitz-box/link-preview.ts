@@ -3,6 +3,8 @@
 // page's Open Graph tags. Instagram/Facebook usually hide those behind a
 // login wall, so those links often save with just the provider and address.
 
+import { parseVideoLink } from '../../lib/video-links'
+
 export type LinkProvider =
   | 'youtube'
   | 'instagram'
@@ -270,6 +272,31 @@ async function fetchInstagramEmbed(url: string) {
   }
 }
 
+// Follows a share link (vm.tiktok.com, instagram.com/share/…) to the video it
+// stands for. Anything else, or a link that won't resolve, comes back as is.
+export async function resolveVideoUrl(url: string) {
+  const link = parseVideoLink(url)
+  if (!link || link.embedUrl || link.provider === 'youtube') return url
+  const finalUrl = (await fetchOpenGraph(link.url))?.finalUrl
+  if (!finalUrl || !parseVideoLink(finalUrl)?.embedUrl) return url
+  // A shared reel names itself /videos/…; keep it a reel so it gets a tall frame.
+  const reelId = link.provider === 'facebook' && link.isTall ? new URL(finalUrl).pathname.match(/\/videos\/(?:[^/]+\/)?(\d+)/)?.[1] : null
+  return reelId ? `https://www.facebook.com/reel/${reelId}` : finalUrl
+}
+
+// Instagram's /p/ addresses cover photos and videos alike; the embed page says which.
+export async function isInstagramVideo(url: string) {
+  const embedUrl = parseVideoLink(url)?.embedUrl
+  if (!embedUrl) return false
+  if (/\/(reel|reels|tv)\//.test(new URL(url).pathname)) return true
+  try {
+    const response = await fetchWithTimeout(embedUrl, 'text/html')
+    return response.ok && (await response.text()).includes('data-media-type="GraphVideo"')
+  } catch {
+    return false
+  }
+}
+
 export async function getLinkPreview(rawUrl: string): Promise<LinkPreview | null> {
   const normalized = normalizeLinkUrl(rawUrl)
   if (!normalized) return null
@@ -299,6 +326,17 @@ export async function getLinkPreview(rawUrl: string): Promise<LinkPreview | null
 
   if (provider === 'tiktok') {
     const oembed = await fetchOEmbed(`https://www.tiktok.com/oembed?url=${encodeURIComponent(normalized)}`)
+    if (oembed) {
+      preview.title = oembed.title ?? null
+      // TikTok often answers without the names; the link has the handle.
+      preview.authorName = oembed.author_name ?? url.pathname.match(/^\/(@[\w.-]+)\//)?.[1] ?? null
+      preview.thumbnailUrl = oembed.thumbnail_url ?? null
+      return preview
+    }
+  }
+
+  if (parseVideoLink(normalized)?.provider === 'vimeo') {
+    const oembed = await fetchOEmbed(`https://vimeo.com/api/oembed.json?url=${encodeURIComponent(normalized)}`)
     if (oembed) {
       preview.title = oembed.title ?? null
       preview.authorName = oembed.author_name ?? null

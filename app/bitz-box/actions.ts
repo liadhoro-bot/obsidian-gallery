@@ -5,11 +5,12 @@ import { createClient, getSessionUser } from '../../utils/supabase/server'
 import { captureServerEvent } from '../../utils/analytics/server'
 import { getSafeImageExtension, validateGalleryImageFile } from '../../utils/images/gallery-upload'
 import { withoutImagesUsedByGuides } from '../../utils/images/guide-image-references'
-import { detectLinkKind, detectProvider, getLinkPreview, normalizeLinkUrl, type LinkPreview } from './link-preview'
+import { detectLinkKind, detectProvider, getLinkPreview, isInstagramVideo, normalizeLinkUrl, resolveVideoUrl, type LinkPreview } from './link-preview'
 import { getMoveTargets } from './bitz-data'
 import { isProgressImage, type BitzKind, type BitzPaint, type BitzTarget, type MoveTargets } from './bitz-types'
 import { ensureInlineGuideDeck } from '../guides/actions'
-import { deckCardPaintRows, deckCardStepFields, safePersistedYoutubeUrl, type CreateDeckCardInput } from '../guides/deck-card-rows'
+import { deckCardPaintRows, deckCardStepFields, type CreateDeckCardInput } from '../guides/deck-card-rows'
+import { parseVideoLink } from '../../lib/video-links'
 
 type Supabase = Awaited<ReturnType<typeof createClient>>
 type ActionResult<T = { id: string }> = ({ ok: true } & T) | { ok: false; error: string }
@@ -870,8 +871,8 @@ export async function loadMyGuides(): Promise<ActionResult<{ guides: GuideOption
 }
 
 // A note becomes a Step card, a paint list a Paints card, a picture a Big
-// Image card, a YouTube video a Video card. Other videos/posts (Facebook,
-// Instagram…) can't play inside a Video card, so they become a Big Image
+// Image card, and a video (YouTube, Instagram, TikTok, Facebook, Vimeo) a
+// Video card that plays it. Other links and photo posts become a Big Image
 // card of their picture with the link in its notes.
 async function cardFromBit(
   supabase: Supabase,
@@ -957,10 +958,10 @@ async function cardFromBit(
   const credit = data.author_name ? 'By ' + data.author_name + '. ' : ''
   const note = (data.note as string | null)?.trim() ?? ''
   const thumbnail = (data.thumbnail_url as string | null) ?? null
-  const youtube = safePersistedYoutubeUrl(data.url as string)
-  if (youtube) {
+  const videoUrl = await playableVideoUrl(data.url as string, data.kind as string)
+  if (videoUrl) {
     return {
-      card: { template: 'video', title, body: (credit + note).trim() || 'Add a short caption for the video.', image: null, videoUrl: youtube },
+      card: { template: 'video', title, body: (credit + note).trim() || 'Add a short caption for the video.', image: null, videoUrl },
       image: thumbnail,
     }
   }
@@ -969,6 +970,17 @@ async function cardFromBit(
     card: thumbnail ? { template: 'image', title, body, image: thumbnail } : { template: 'step', title, body, image: null },
     image: thumbnail,
   }
+}
+
+// The address a Video card can play, or null when the link isn't a video or
+// its platform won't say where the video is.
+async function playableVideoUrl(savedUrl: string, kind: string) {
+  if (!parseVideoLink(savedUrl)) return null
+  const url = await resolveVideoUrl(savedUrl)
+  const link = parseVideoLink(url)
+  if (!link?.embedUrl) return null
+  if (link.provider === 'instagram' && kind !== 'video' && !(await isInstagramVideo(url))) return null
+  return link.url
 }
 
 const cardNames: Record<string, string> = { step: 'Step card', paints: 'Paints card', image: 'Big Image card', video: 'Video card' }

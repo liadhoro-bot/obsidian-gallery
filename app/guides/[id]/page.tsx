@@ -1,5 +1,6 @@
 import DeckCardViewer from '../decks/[id]/deck-card-viewer'
 import ViewCardsLink from '../shared/view-cards-link'
+import EditGuideLink from '../shared/edit-guide-link'
 import { guideCardNodes } from '../shared/deck-card-entries'
 import { forGuide, guideCardKey, isGuideOwnedCard, resolveGuideCards } from '../shared/guide-card-layout'
 import GuideBackButton from '../shared/guide-back-button'
@@ -143,7 +144,7 @@ export default async function GuideDetailPage({
           />
         </header>
 
-        <div className="flex items-center gap-3 py-3"><ViewCardsLink href={`/guides/${guide.id}?preview=1&view=1`} title={guide.title} />{guide.isOwner ? <Link href={`/guides/${guide.id}?preview=1&edit=1`}>Edit</Link> : null}</div>
+        <div className={styles.actionRow}><ViewCardsLink href={`/guides/${guide.id}?preview=1&view=1`} title={guide.title} />{guide.isOwner ? <EditGuideLink href={`/guides/${guide.id}?preview=1&edit=1`} title={guide.title} /> : null}</div>
         <section className={styles.heroCard}>
           <div className={`${styles.heroImage} ${styles.guideHeroImage}`}>
             <Image
@@ -234,7 +235,7 @@ export default async function GuideDetailPage({
                   </span>
                 </Link>
                 <ViewCardsLink href={`/guides/${guide.id}?preview=1&view=1&deck=${deck.id}`} title={deck.title} />
-                {deck.isOwner ? <Link href={`/guides/decks/${deck.id}?preview=1&edit=1`}>Edit</Link> : null}
+                {deck.isOwner ? <EditGuideLink href={`/guides/decks/${deck.id}?preview=1&edit=1`} title={deck.title} /> : null}
                 </div>
               ))
             ) : (

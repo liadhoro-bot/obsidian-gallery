@@ -493,7 +493,7 @@ export default function BitzBoxView({
             <>
               {' '}
               <Link href={toastLink} className={styles.toastLink}>
-                Open guide
+                Edit guide
               </Link>
             </>
           ) : null}
@@ -540,13 +540,18 @@ export default function BitzBoxView({
           onClose={() => setFiling(null)}
           onAddedToGuide={(result) => {
             hide(filing, true)
-            const preview = new URLSearchParams(window.location.search).get('preview') === '1'
+            const editorHref = `/guides/${result.guideId}?preview=1&edit=1`
+            // A guide just started from this bit: carry on building it.
+            if (result.isNew) {
+              router.push(editorHref)
+              return
+            }
             setToast(
               result.guideCount > 1
                 ? `Added to ${result.guideCount} guides as a ${result.cardName}.`
                 : `Added to ${result.guideTitle} as a ${result.cardName}.`
             )
-            setToastLink(`/guides/${result.guideId}${preview ? '?preview=1' : ''}`)
+            setToastLink(editorHref)
             window.setTimeout(() => {
               setToast(null)
               setToastLink(null)

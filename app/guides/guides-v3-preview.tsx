@@ -552,7 +552,7 @@ const cardTemplateOptions: Array<{
   {
     template: 'video',
     title: 'Video',
-    body: 'YouTube walkthrough with a short caption.',
+    body: 'YouTube, Instagram, TikTok and more, with a short caption.',
   },
 ]
 

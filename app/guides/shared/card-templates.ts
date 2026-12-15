@@ -32,7 +32,7 @@ export function cardTypeDescription(template: CardTypeId) {
   if (template === 'image') return 'Full-card image with a small title and notes panel'
   if (template === 'small-image') return 'Cover-style image above title and longer notes'
   if (template === 'paints') return 'The guide\'s paints and current ownership status'
-  if (template === 'video') return 'YouTube walkthrough with a short caption'
+  if (template === 'video') return 'YouTube, Instagram, TikTok and more, with a short caption'
   return 'Instruction, paints, ratios, and optional image'
 }
 

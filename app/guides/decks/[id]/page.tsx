@@ -233,7 +233,7 @@ export default async function DeckDetailPage({
       <RecipeGuideVideoCard
         title={step.title}
         description={step.instructions}
-        youtubeUrl={step.videoUrl}
+        videoUrl={step.videoUrl}
         showBrandMark={showBrandMark}
       />
     ) : step.template === 'paints' ? (

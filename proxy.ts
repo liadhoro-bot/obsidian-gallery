@@ -150,6 +150,7 @@ export default async function proxy(request: NextRequest) {
     pathname === '/api/onboarding/terms-diagnostics' ||
     pathname === '/api/vault/paint-equivalencies' ||
     pathname === '/api/youtube-oembed' ||
+    pathname === '/api/video-preview' ||
     // Supabase Cron (news, session reminders) has no session; each route
     // checks its own secret.
     pathname === '/api/news/ingest' ||

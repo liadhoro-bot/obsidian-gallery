@@ -34,7 +34,7 @@ function fixture(shared) {
       getSharedGuideFile: async () => shared,
     }
     if (name.endsWith('supabase/server')) return { createClient: async () => client }
-    if (['./select-difficulty-compatible', './load-recipe-steps', './shared-read-client', '../components/social/data'].includes(name)) return {}
+    if (['./select-difficulty-compatible', './load-recipe-steps', './shared-read-client', '../components/social/data', '../../lib/video-links'].includes(name)) return {}
     throw new Error(name)
   } })
   return exports.getGuidesV3GuideDetail

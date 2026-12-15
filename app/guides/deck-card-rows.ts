@@ -2,6 +2,7 @@
 // Shared by the deck saves and the guide editor's single-card save, and kept
 // free of server-only imports so it can be unit tested.
 
+import { parseVideoLink } from '../../lib/video-links'
 import { getOriginalSupabaseImageUrl } from '../../utils/images/supabase-image'
 
 export type CreateDeckCardInput = {
@@ -55,34 +56,10 @@ export function safeFocalValue(value: number | null | undefined) {
   return Math.round(Math.max(0, Math.min(100, value)))
 }
 
-export function safePersistedYoutubeUrl(value: string | null | undefined) {
-  let trimmed = value?.trim()
-  if (!trimmed) return null
-  if (trimmed.startsWith('www.youtube.com/')) {
-    trimmed = `https://${trimmed}`
-  }
-  if (trimmed.startsWith('youtube.com/')) {
-    trimmed = `https://${trimmed}`
-  }
-  if (trimmed.startsWith('youtu.be/')) {
-    trimmed = `https://${trimmed}`
-  }
-
-  try {
-    const parsed = new URL(trimmed)
-    const isYoutube =
-      (parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
-      (parsed.hostname === 'youtube.com' ||
-        parsed.hostname.endsWith('.youtube.com') ||
-        parsed.hostname === 'youtu.be')
-
-    if (!isYoutube) return null
-    parsed.protocol = 'https:'
-
-    return parsed.toString()
-  } catch {
-    return null
-  }
+// recipe_steps.youtube_url and the metadata's youtubeUrl hold any playable
+// video link, not just YouTube's; the names predate the other platforms.
+export function safePersistedVideoUrl(value: string | null | undefined) {
+  return parseVideoLink(value)?.url ?? null
 }
 
 const deckCardMetaPrefix = 'OG_DECK_CARD_META:'
@@ -91,7 +68,7 @@ export function encodeDeckCardInstructions(card: CreateDeckCardInput) {
   const body = cleanText(card.body, 'No instructions yet.')
   const template = safeCardTemplate(card.template)
   const youtubeUrl =
-    template === 'video' ? safePersistedYoutubeUrl(card.videoUrl) : null
+    template === 'video' ? safePersistedVideoUrl(card.videoUrl) : null
 
   if (template === 'step') return body
 
@@ -173,7 +150,7 @@ export function deckCardStepFields(card: CreateDeckCardInput, index: number) {
     card_template: card.template === 'theme-alt' ? null : safeCardTemplate(card.template),
     instructions: encodeDeckCardInstructions(card),
     image_url: safePersistedImage(card.image),
-    youtube_url: card.template === 'video' ? safePersistedYoutubeUrl(card.videoUrl) : null,
+    youtube_url: card.template === 'video' ? safePersistedVideoUrl(card.videoUrl) : null,
     image_focal_x: safeFocalValue(card.imageFocalX),
     image_focal_y: safeFocalValue(card.imageFocalY),
     subtitle: safeThemeSubtitle(card),

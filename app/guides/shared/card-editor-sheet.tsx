@@ -16,7 +16,9 @@ import { getSafeImageExtension } from '../../../utils/images/gallery-upload'
 import type { GuidesV3DeckDetail, GuidesV3DeckStep } from '../guides-v3-detail-data'
 import { ImageFocalPointField } from './image-focal-point-field'
 import { PaintAlignmentToggle, PaintVerticalAlignmentPicker } from './paint-alignment-toggle'
+import { findVideoUrl, videoProviderLabels, videoProvidersText } from '@/lib/video-links'
 import { cardTypeLabel } from './card-templates'
+import { useVideoEmbed } from './use-video-embed'
 import { resolveWorkflowStep } from './workflow-step'
 import styles from '../decks/[id]/deck-editor-client.module.css'
 
@@ -205,46 +207,12 @@ export function editorCardFromStep(step: GuidesV3DeckStep): CardEditorCard {
   }
 }
 
-function getYoutubeVideoId(url: string | null) {
-  if (!url) return null
-
-  try {
-    const parsed = new URL(url)
-
-    if (parsed.hostname.includes('youtu.be')) {
-      return parsed.pathname.replace('/', '') || null
-    }
-
-    if (parsed.hostname.includes('youtube.com')) {
-      const watchId = parsed.searchParams.get('v')
-      if (watchId) return watchId
-
-      if (parsed.pathname.startsWith('/shorts/')) {
-        return parsed.pathname.split('/')[2] || null
-      }
-
-      if (parsed.pathname.startsWith('/embed/')) {
-        return parsed.pathname.split('/')[2] || null
-      }
-    }
-
-    return null
-  } catch {
-    return null
-  }
-}
-
-function getYoutubeEmbedUrl(url: string | null) {
-  const id = getYoutubeVideoId(url)
-  return id ? `https://www.youtube.com/embed/${id}` : null
-}
-
 const templateLabel = (template: CardTemplate) => cardTypeLabel(template)
 
 function templateEditorSubtitle(template: CardTemplate) {
   if (template === 'cover') return 'Cover image, title, and guide description'
   if (template === 'paints') return 'Choose the guide\'s paints and show ownership status'
-  if (template === 'video') return 'YouTube link and a short caption'
+  if (template === 'video') return 'Video link and a short caption'
   if (template === 'image') return 'Large image card with a compact title and instruction panel'
   if (template === 'small-image') return 'Small image card with a top reference image and more room for text'
   if (template === 'theme-alt') return 'Step content, paints, ratios, and image - parchment-panel layout'
@@ -551,7 +519,7 @@ export function CardEditorSheet({
     isCover || isImageCard || card.template === 'theme' || card.template === 'theme-alt'
   const [isRepositioningImage, setIsRepositioningImage] = useState(false)
   const paintLimit = paintLimitForTemplate(card.template)
-  const embedUrl = isVideo ? getYoutubeEmbedUrl(card.videoUrl) : null
+  const video = useVideoEmbed(isVideo ? card.videoUrl : null)
   const initialPaints = useMemo(
     () => deckPaints.map(deckPaintToPickerPaint),
     [deckPaints]
@@ -668,22 +636,26 @@ export function CardEditorSheet({
         {isVideo ? (
           <section className={styles.videoEditor}>
             <label className={styles.field}>
-              <span>YouTube URL</span>
+              <span>Video link</span>
               <input
                 type="url"
                 value={card.videoUrl ?? ''}
                 onChange={(event) => onChange({ videoUrl: event.target.value })}
-                placeholder="https://www.youtube.com/watch?v=..."
+                placeholder="https://…"
               />
             </label>
             {card.videoUrl?.trim() ? (
-              embedUrl ? (
-                <div className={styles.videoPreview}>
-                  <iframe src={embedUrl} title="Video preview" allowFullScreen />
+              video.embedUrl ? (
+                <div className={styles.videoPreview} data-tall={video.isTall || undefined}>
+                  <iframe src={video.embedUrl} title="Video preview" allowFullScreen />
                 </div>
               ) : (
                 <p className={styles.videoPreviewError}>
-                  Paste a valid YouTube link to see the preview.
+                  {!video.link
+                    ? `Paste a ${videoProvidersText} video link to see the preview.`
+                    : video.isLoading
+                      ? 'Loading the preview…'
+                      : `No preview for this link. The card will open it on ${videoProviderLabels[video.link.provider]}.`}
                 </p>
               )
             ) : null}
@@ -695,9 +667,13 @@ export function CardEditorSheet({
             <span>Card Type</span>
             <select
               value={card.template}
-              onChange={(event) =>
-                onChange({ template: event.target.value as CardTemplate })
-              }
+              onChange={(event) => {
+                const template = event.target.value as CardTemplate
+                // Cards made from a saved video used to keep its link in the
+                // text; switching them to Video puts it to work.
+                const videoUrl = template === 'video' && !card.videoUrl?.trim() ? findVideoUrl(card.body) : null
+                onChange(videoUrl ? { template, videoUrl } : { template })
+              }}
             >
               {cardTemplateOptions.map((template) => (
                 <option key={template} value={template}>
