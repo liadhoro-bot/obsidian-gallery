@@ -6,7 +6,8 @@ import {
   scheduleUnitSession,
   updateUnitScheduledSession,
 } from '../actions'
-import { describePushStatus, usePushNotifications } from '../../../../lib/push/use-push-notifications'
+import { usePushNotifications } from '../../../../lib/push/use-push-notifications'
+import { describeReminderDelivery, shouldAskForPush } from './session-reminder-field'
 
 export type SchedulerLoggedSession = {
   id: string
@@ -447,7 +448,7 @@ export default function UnitSessionScheduler({
             onChange={(event) => {
               setNotify(event.target.checked)
               // Reminders are push; ask from the tap if this device has none.
-              if (event.target.checked && push.status === 'off') void push.enable()
+              if (event.target.checked && shouldAskForPush(push)) void push.enable()
             }}
             className="h-4 w-4 accent-cyan-300"
           />
@@ -455,14 +456,7 @@ export default function UnitSessionScheduler({
         </label>
         {notify ? (
           <p className="text-xs text-white/55" role="status" aria-live="polite">
-            {push.busy
-              ? 'Waiting for your phone to allow notifications…'
-              : push.error ??
-                (push.status === 'on'
-                  ? "You'll get a notification on this device an hour before."
-                  : push.status === 'off'
-                    ? 'Notifications are off on this device. Untick and tick again to allow them.'
-                    : describePushStatus(push.status))}
+            {describeReminderDelivery(push)}
           </p>
         ) : null}
 

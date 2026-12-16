@@ -1,3 +1,4 @@
+import { storedReminderMinutes } from '../../../lib/sessions/reminder-lead'
 import { Suspense } from 'react'
 import DashboardTopBar from '../../dashboard/dashboard-top-bar'
 import { notFound, redirect } from 'next/navigation'
@@ -135,6 +136,7 @@ type UnitV3ScheduledSessionRow = {
   status: string
   planned_minutes?: number | null
   reminder_hours_before?: number | null
+  reminder_minutes_before?: number | null
 }
 
 type UnitV3ProgressStepRow = {
@@ -522,7 +524,7 @@ async function getUnitV3PreviewUnit(id: string, userId: string) {
           focus: session.focus || 'Focused painting session',
           notes: '',
           notify: session.notify,
-          reminderHoursBefore: session.reminder_hours_before ?? 1,
+          reminderMinutesBefore: storedReminderMinutes(session),
           reminderChannel: 'push' as const,
         })
       )

@@ -25,7 +25,9 @@ import {
   updateUnitStatus,
 } from './actions'
 import { paintModeHref } from '../../paint-mode/paint-mode-href'
-import { describePushStatus, usePushNotifications } from '../../../lib/push/use-push-notifications'
+import { usePushNotifications } from '../../../lib/push/use-push-notifications'
+import { DEFAULT_REMINDER_MINUTES } from '../../../lib/sessions/reminder-lead'
+import SessionReminderField, { shouldAskForPush } from './components/session-reminder-field'
 import { saveUnitNote } from '../../paint-mode/actions'
 import {
   capTimerSessionSeconds,
@@ -1697,17 +1699,24 @@ function ScheduleSessionDialog({ unit, existing, suggestedFocus, onClose, onSave
   const [saving, startSaving] = useTransition()
   const [error, setError] = useState<string | null>(null)
   const [notify, setNotify] = useState(existing?.notify ?? false)
-  const [reminderHoursBefore, setReminderHoursBefore] = useState(existing?.reminderHoursBefore ?? 1)
-  // Reminders are delivered as push; ticking "Notify me" asks for it if this
-  // device doesn't have it yet.
+  const [reminderMinutes, setReminderMinutes] = useState(existing?.reminderMinutesBefore ?? DEFAULT_REMINDER_MINUTES)
+  // Reminders are delivered as push; ticking "Notify me" asks for it if none
+  // of the painter's devices has it yet.
   const push = usePushNotifications('session_reminder')
-  const [dateKey, setDateKey] = useState(existing?.dateKey ?? todayKey)
+  // The painter's own clock, not the server's, or saving an edit from another
+  // time zone would move the session.
+  const [existingStart] = useState(() => (existing?.scheduledStartAt ? new Date(existing.scheduledStartAt) : null))
+  const [dateKey, setDateKey] = useState(existingStart ? getLocalDateKey(existingStart) : existing?.dateKey ?? todayKey)
+  const [time, setTime] = useState(
+    existingStart
+      ? `${String(existingStart.getHours()).padStart(2, '0')}:${String(existingStart.getMinutes()).padStart(2, '0')}`
+      : existing?.time ?? '19:30'
+  )
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (saving) return
     const values = new FormData(event.currentTarget)
-    const time = String(values.get('time') || '19:30')
     const minutes = String(values.get('minutes') || '')
     const focus = String(values.get('focus') || '').trim() || 'Focused painting session'
     const start = new Date(`${dateKey}T${time}:00`)
@@ -1721,7 +1730,7 @@ function ScheduleSessionDialog({ unit, existing, suggestedFocus, onClose, onSave
     formData.set('focus', focus)
     formData.set('plannedMinutes', minutes)
     formData.set('notify', notify ? 'true' : 'false')
-    if (notify) formData.set('reminderHoursBefore', String(reminderHoursBefore))
+    if (notify) formData.set('reminderMinutesBefore', String(reminderMinutes))
     setError(null)
     startSaving(async () => {
       try {
@@ -1733,13 +1742,14 @@ function ScheduleSessionDialog({ unit, existing, suggestedFocus, onClose, onSave
           : await scheduleUnitSession(formData)
         onSaved({
           id: saved.id,
+          scheduledStartAt: saved.scheduled_start_at,
           dateKey,
           time,
           duration: minutes,
           focus,
           notes: '',
           notify,
-          reminderHoursBefore,
+          reminderMinutesBefore: reminderMinutes,
           reminderChannel: 'push',
         })
       } catch (cause) {
@@ -1754,7 +1764,7 @@ function ScheduleSessionDialog({ unit, existing, suggestedFocus, onClose, onSave
         <SessionCalendar unit={unit} selected={dateKey} onSelect={setDateKey} mode="future" />
         <label className={styles.field}>Date<input name="date" type="date" required min={todayKey} value={dateKey} onChange={(event) => setDateKey(event.target.value)} disabled={saving} /></label>
         <div className={styles.fieldRow}>
-          <label className={styles.field}>Time<input name="time" type="time" required defaultValue={existing?.time ?? '19:30'} disabled={saving} /></label>
+          <label className={styles.field}>Time<input name="time" type="time" required value={time} onChange={(event) => setTime(event.target.value)} disabled={saving} /></label>
           <label className={styles.field}>Minutes<input name="minutes" type="number" inputMode="numeric" min="5" step="5" defaultValue={existing?.duration || '60'} disabled={saving} /></label>
         </div>
         <label className={styles.field}>Focus<input name="focus" defaultValue={existing?.focus ?? suggestedFocus} placeholder="What will you work on?" disabled={saving} /></label>
@@ -1765,39 +1775,20 @@ function ScheduleSessionDialog({ unit, existing, suggestedFocus, onClose, onSave
             onChange={(event) => {
               setNotify(event.target.checked)
               // Straight from the tap, so the phone's permission box can show.
-              if (event.target.checked && push.status === 'off') void push.enable()
+              if (event.target.checked && shouldAskForPush(push)) void push.enable()
             }}
             disabled={saving}
           />
           Notify me before this session
         </label>
         {notify ? (
-          <fieldset className={styles.fieldset}>
-            <label className={styles.field}>
-              Remind me
-              <select value={reminderHoursBefore} onChange={(event) => setReminderHoursBefore(Number(event.target.value))}>
-                {[1, 2, 3, 6, 12, 24].map((hours) => (
-                  <option key={hours} value={hours}>{hours} {hours === 1 ? 'hour' : 'hours'} before</option>
-                ))}
-              </select>
-            </label>
-            <p className={styles.muted} role="status" aria-live="polite">
-              {push.busy
-                ? 'Waiting for your phone to allow notifications…'
-                : push.error
-                  ? push.error
-                  : push.status === 'on'
-                    ? "You'll get a notification on this device before the session starts."
-                    : push.status === 'off'
-                      ? 'Notifications are off on this device, so the reminder has nowhere to go yet.'
-                      : describePushStatus(push.status)}
-            </p>
-            {push.status === 'off' && !push.busy ? (
-              <button type="button" className={styles.secondaryButton} onClick={() => void push.enable()}>
-                Turn on notifications
-              </button>
-            ) : null}
-          </fieldset>
+          <SessionReminderField
+            minutes={reminderMinutes}
+            onChange={setReminderMinutes}
+            startAt={dateKey && time ? new Date(`${dateKey}T${time}:00`) : null}
+            push={push}
+            disabled={saving}
+          />
         ) : null}
         {error ? <p role="alert" className={styles.error}>{error}</p> : null}
         <button type="submit" disabled={saving} className={styles.primaryButton}>{saving ? 'Saving…' : 'Save Scheduled Session'}</button>

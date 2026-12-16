@@ -1,5 +1,10 @@
 'use server'
 
+import {
+  DEFAULT_REMINDER_MINUTES,
+  parseReminderMinutes,
+  storedReminderMinutes,
+} from '../../../lib/sessions/reminder-lead'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { createClient, getSessionUser } from '../../../utils/supabase/server'
@@ -1961,8 +1966,8 @@ function getScheduledSessionInput(formData: FormData) {
   const notify = notifyRaw === 'on' || notifyRaw === 'true'
   const scheduledStartAt = new Date(scheduledStartAtRaw)
   // Reminders go out as push (app/api/sessions/reminders).
-  const reminderHoursRaw = Math.round(Number(formData.get('reminderHoursBefore') || 1))
-  const reminderHoursBefore = [1, 2, 3, 6, 12, 24].includes(reminderHoursRaw) ? reminderHoursRaw : 1
+  // Null when the form doesn't offer a choice, so an edit keeps the saved one.
+  const reminderMinutesBefore = parseReminderMinutes(formData.get('reminderMinutesBefore'))
   const plannedMinutesRaw = Number(formData.get('plannedMinutes') || 0)
   // Optional; stored in unit_scheduled_sessions.planned_minutes.
   const plannedMinutes =
@@ -1983,7 +1988,7 @@ function getScheduledSessionInput(formData: FormData) {
     scheduledStartAt,
     focus: focus || 'Focused painting session',
     notify,
-    reminderHoursBefore,
+    reminderMinutesBefore,
     plannedMinutes,
   }
 }
@@ -2020,7 +2025,7 @@ async function verifyUserOwnsUnit(
 export async function scheduleUnitSession(formData: FormData) {
   const supabase = await createClient()
   const user = await requireSessionUser(supabase)
-  const { unitId, scheduledStartAt, focus, notify, reminderHoursBefore, plannedMinutes } =
+  const { unitId, scheduledStartAt, focus, notify, reminderMinutesBefore, plannedMinutes } =
     getScheduledSessionInput(formData)
 
   await verifyUserOwnsUnit(supabase, unitId, user.id)
@@ -2033,7 +2038,7 @@ export async function scheduleUnitSession(formData: FormData) {
       scheduled_start_at: scheduledStartAt.toISOString(),
       focus,
       notify,
-      reminder_hours_before: reminderHoursBefore,
+      reminder_minutes_before: reminderMinutesBefore ?? DEFAULT_REMINDER_MINUTES,
       reminder_channel: 'push',
       status: 'scheduled',
       ...(plannedMinutes ? { planned_minutes: plannedMinutes } : {}),
@@ -2071,7 +2076,7 @@ export async function updateUnitScheduledSession(formData: FormData) {
   const supabase = await createClient()
   const user = await requireSessionUser(supabase)
   const scheduledSessionId = String(formData.get('scheduledSessionId') || '')
-  const { unitId, scheduledStartAt, focus, notify, reminderHoursBefore, plannedMinutes } =
+  const { unitId, scheduledStartAt, focus, notify, reminderMinutesBefore, plannedMinutes } =
     getScheduledSessionInput(formData)
 
   if (!scheduledSessionId) {
@@ -2084,7 +2089,7 @@ export async function updateUnitScheduledSession(formData: FormData) {
     scheduled_start_at: scheduledStartAt.toISOString(),
     focus,
     notify,
-    reminder_hours_before: reminderHoursBefore,
+    ...(reminderMinutesBefore ? { reminder_minutes_before: reminderMinutesBefore } : {}),
     reminder_channel: 'push',
     ...(plannedMinutes ? { planned_minutes: plannedMinutes } : {}),
   }
@@ -2100,16 +2105,18 @@ export async function updateUnitScheduledSession(formData: FormData) {
         'id, unit_id, user_id, scheduled_start_at, focus, notify, status, created_at, updated_at'
       )
       .single()
-  // Remind again only when the time moved or the reminder was just turned on.
+  // Remind again only when the time or lead moved, or the reminder was just
+  // turned on.
   const { data: before } = await supabase
     .from('unit_scheduled_sessions')
-    .select('scheduled_start_at, notify')
+    .select('scheduled_start_at, notify, reminder_hours_before, reminder_minutes_before')
     .eq('id', scheduledSessionId)
     .eq('user_id', user.id)
     .maybeSingle()
   const remindAgain =
     !before ||
     new Date(before.scheduled_start_at).getTime() !== scheduledStartAt.getTime() ||
+    (reminderMinutesBefore !== null && storedReminderMinutes(before) !== reminderMinutesBefore) ||
     (notify && !before.notify)
   let { data: session, error } = await saveSession(remindAgain)
   if (remindAgain && isMissingReminderSentAt(error)) ({ data: session, error } = await saveSession(false))

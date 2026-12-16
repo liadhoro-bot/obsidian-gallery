@@ -1,7 +1,9 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { PushReach } from './push-reach'
 import {
+  getPushReach,
   removePushSubscription,
   savePushSubscription,
   sendTestPush,
@@ -90,6 +92,10 @@ function writeLastPermission(current: NotificationPermission) {
   } catch {}
 }
 
+function isPhone() {
+  return isIos() || /Android/i.test(navigator.userAgent)
+}
+
 /** Where to allow notifications by hand on this device. */
 export function pushSettingsHelp() {
   const ua = typeof navigator === 'undefined' ? '' : navigator.userAgent
@@ -99,7 +105,7 @@ export function pushSettingsHelp() {
       ? 'Open your phone Settings → Apps → Obsidian Gallery → Notifications and allow them, then come back.'
       : 'Tap the icon left of the address bar → Permissions → Notifications and allow them, then come back.'
   }
-  return 'Click the icon left of the address bar, allow Notifications for this site, then come back.'
+  return 'Click the bell or the icon left of the address bar, then allow Notifications for this site.'
 }
 
 /**
@@ -124,6 +130,8 @@ function requestPermissionSafely(): Promise<NotificationPermission> {
         wentAway = true
         return
       }
+      // Computers keep the box open while the painter is in another tab.
+      if (!isPhone()) return
       // Give a still-open box a moment to report its own answer first.
       if (wentAway) window.setTimeout(() => finish(Notification.permission), 800)
     }
@@ -218,7 +226,28 @@ export function usePushNotifications(source = 'settings') {
   const [status, setStatus] = useState<PushStatus>('loading')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [reach, setReach] = useState<PushReach | null>(null)
   const busyRef = useRef(false)
+
+  // Only the reminder forms say where a push lands; skip the request elsewhere.
+  const wantsReach = source === 'session_reminder'
+  useEffect(() => {
+    if (!wantsReach || status === 'loading') return
+    let cancelled = false
+    async function load() {
+      const registration = await navigator.serviceWorker?.getRegistration('/')
+      const subscription = await registration?.pushManager?.getSubscription()
+      const next = await getPushReach(subscription?.endpoint ?? null)
+      // Unknown (offline, signed out): fall back to what this browser says.
+      if (!cancelled) setReach(next ?? { thisDevice: status === 'on', otherDevices: [] })
+    }
+    load().catch(() => {
+      if (!cancelled) setReach({ thisDevice: status === 'on', otherDevices: [] })
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [status, wantsReach])
 
   // Re-read the device whenever the painter comes back to the app: they may
   // have allowed or blocked notifications in the phone's settings meanwhile.
@@ -286,13 +315,14 @@ export function usePushNotifications(source = 'settings') {
         // Closed without an answer, or the phone stopped showing the box
         // after earlier dismissals: say where to allow it by hand.
         if (permission === 'default') {
-          setError(`Your phone didn't confirm. Tap again, or allow them yourself. ${pushSettingsHelp()}`)
+          setError(`Notifications aren't allowed in this browser yet. Try again, or allow them yourself: ${pushSettingsHelp()}`)
         }
         return
       }
 
       await subscribeAndSave(source)
       setStatus('on')
+      setReach((current) => (current ? { ...current, thisDevice: true } : current))
     } catch (enableError) {
       setError(
         enableError instanceof Error
@@ -343,7 +373,7 @@ export function usePushNotifications(source = 'settings') {
     }
   }, [])
 
-  return { status, error, busy, enable, disable, sendTest }
+  return { status, error, busy, reach, enable, disable, sendTest }
 }
 
 export function describePushStatus(status: PushStatus) {

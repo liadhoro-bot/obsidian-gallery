@@ -1,15 +1,16 @@
 import { NextResponse } from 'next/server'
 import { isNewsCronRequest } from '../../../../lib/news/cron-auth'
 import { isPushConfigured, sendPushToUser } from '../../../../lib/push/send'
+import { formatReminderLead, isReminderDue, MAX_REMINDER_MINUTES, storedReminderMinutes } from '../../../../lib/sessions/reminder-lead'
 import { createServiceRoleClient } from '../../../../utils/supabase/service-role'
 
-// Called by Supabase Cron every 5 minutes (job 'session-reminders', same
+// Called by Supabase Cron every minute (job 'session-reminders', same
 // Vault secret as the news scheduler). Sends one push per scheduled session
 // whose "Notify me" lead time has come, then marks it reminded.
 export const maxDuration = 30
 
-const HOUR = 60 * 60 * 1000
-const MAX_LEAD_HOURS = 24
+// A little past the longest lead, so a 24-hour reminder isn't a run late.
+const LOOKAHEAD_MS = (MAX_REMINDER_MINUTES + 5) * 60 * 1000
 
 type DueRow = {
   id: string
@@ -18,13 +19,11 @@ type DueRow = {
   focus: string | null
   scheduled_start_at: string
   reminder_hours_before: number | null
+  reminder_minutes_before: number | null
 }
 
 function leadLabel(msUntilStart: number) {
-  const minutes = Math.max(1, Math.round(msUntilStart / 60000))
-  if (minutes < 60) return `in ${minutes} minutes`
-  const hours = Math.round(minutes / 60)
-  return hours === 1 ? 'in an hour' : `in ${hours} hours`
+  return `in ${formatReminderLead(Math.max(1, Math.round(msUntilStart / 60000)))}`
 }
 
 export async function POST(request: Request) {
@@ -37,19 +36,18 @@ export async function POST(request: Request) {
   const now = Date.now()
   const { data, error } = await supabase
     .from('unit_scheduled_sessions')
-    .select('id, user_id, unit_id, focus, scheduled_start_at, reminder_hours_before')
+    .select('id, user_id, unit_id, focus, scheduled_start_at, reminder_hours_before, reminder_minutes_before')
     .eq('notify', true)
     .eq('status', 'scheduled')
     .is('reminder_sent_at', null)
     .gt('scheduled_start_at', new Date(now).toISOString())
-    .lte('scheduled_start_at', new Date(now + MAX_LEAD_HOURS * HOUR).toISOString())
+    .lte('scheduled_start_at', new Date(now + LOOKAHEAD_MS).toISOString())
     .limit(500)
   if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 })
 
-  const due = ((data ?? []) as DueRow[]).filter((row) => {
-    const lead = Math.min(MAX_LEAD_HOURS, Math.max(1, row.reminder_hours_before ?? 1))
-    return new Date(row.scheduled_start_at).getTime() - lead * HOUR <= now
-  })
+  const due = ((data ?? []) as DueRow[]).filter((row) =>
+    isReminderDue(new Date(row.scheduled_start_at).getTime(), storedReminderMinutes(row), now)
+  )
   if (due.length === 0) return NextResponse.json({ ok: true, due: 0, sent: 0 })
 
   const { data: units } = await supabase

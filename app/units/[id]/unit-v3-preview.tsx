@@ -244,7 +244,7 @@ export type ScheduledPaintSession = {
   focus: string
   notes: string
   notify: boolean
-  reminderHoursBefore?: number
+  reminderMinutesBefore?: number
   reminderChannel?: 'push' | 'email'
 }
 

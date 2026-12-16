@@ -2,6 +2,7 @@
 
 import { createClient } from '../../utils/supabase/server'
 import { createServiceRoleClient } from '../../utils/supabase/service-role'
+import { pushDeviceName, type PushReach } from '../../lib/push/push-reach'
 import { isPushConfigured, sendPushToUser } from '../../lib/push/send'
 
 export type PushActionResult = { error: string | null }
@@ -17,6 +18,21 @@ async function getUser() {
     data: { user },
   } = await supabase.auth.getUser()
   return { supabase, user }
+}
+
+/** Which of the painter's devices a push would reach right now. */
+export async function getPushReach(endpoint: string | null): Promise<PushReach | null> {
+  const { supabase, user } = await getUser()
+  if (!user) return null
+  const { data, error } = await supabase
+    .from('push_subscriptions')
+    .select('endpoint, user_agent')
+    .eq('user_id', user.id)
+  if (error) return null
+  return {
+    thisDevice: data.some((row) => row.endpoint === endpoint),
+    otherDevices: data.filter((row) => row.endpoint !== endpoint).map((row) => pushDeviceName(row.user_agent)),
+  }
 }
 
 export async function savePushSubscription(
