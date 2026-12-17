@@ -14,6 +14,7 @@ import {
   addUnitNote,
   deleteUnitNote,
   deleteUnitScheduledSession,
+  deleteUnitSession,
   logManualUnitSession,
   scheduleUnitSession,
   setGuideStepDone,
@@ -51,6 +52,7 @@ import type {
 } from './unit-v3-preview'
 import styles from './unit-workbench-og.module.css'
 import dynamic from 'next/dynamic'
+import { OgDialog, OgDialogAction } from '@/src/components/v3'
 import ReferencesList from '../../bitz-box/references-list'
 
 const MoveItemSheet = dynamic(() => import('../../bitz-box/move-item-sheet'), { ssr: false })
@@ -1518,6 +1520,14 @@ function RecentSessionsCard({ unit, onLocalUnitChange }: { unit: PreviewUnit; on
                 )
                 router.refresh()
               }}
+              onDeleted={() => {
+                onLocalUnitChange((current) =>
+                  current
+                    ? { ...current, paintSessions: (current.paintSessions ?? []).filter((item) => item.id !== session.id) }
+                    : current
+                )
+                router.refresh()
+              }}
             />
           </li>
         ))}
@@ -1532,15 +1542,19 @@ function RecentSessionsCard({ unit, onLocalUnitChange }: { unit: PreviewUnit; on
 /* Session dialogs                                                     */
 /* ------------------------------------------------------------------ */
 
-function PaintSessionLog({ session, unitId, snapshots, onSaved }: {
+function PaintSessionLog({ session, unitId, snapshots, onSaved, onDeleted }: {
   session: UnitPaintSession
   unitId: string
   snapshots: PreviewGalleryImage[]
   onSaved: (session: UnitPaintSession) => void
+  onDeleted: () => void
 }) {
   const [editing, setEditing] = useState(false)
   const [saving, startSaving] = useTransition()
   const [error, setError] = useState<string | null>(null)
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
+  const [deleting, startDeleting] = useTransition()
+  const [deleteError, setDeleteError] = useState<string | null>(null)
   const started = new Date(session.startedAt)
   const localStarted = new Date(started.getTime() - started.getTimezoneOffset() * 60000).toISOString()
   const durationSeconds = session.durationSeconds ?? 0
@@ -1579,18 +1593,46 @@ function PaintSessionLog({ session, unitId, snapshots, onSaved }: {
     })
   }
 
+  function remove() {
+    if (deleting) return
+    const data = new FormData()
+    data.set('unitId', unitId)
+    data.set('sessionId', session.id)
+    setDeleteError(null)
+    startDeleting(async () => {
+      try {
+        await deleteUnitSession(data)
+        setConfirmingDelete(false)
+        onDeleted()
+      } catch {
+        setDeleteError('Could not delete this session. Check your connection and try again.')
+      }
+    })
+  }
+
+  const length = durationSeconds ? formatSeconds(durationSeconds) : session.duration
+  // Photos and notes only lose their link to the session (on delete set null).
+  const deleteSummary = `${formatShortDate(session.dateKey)}, ${length}. This takes its time off the unit and can't be undone.${snapshots.length ? ' Photos from the session stay in the gallery.' : ''}`
+
   return (
     <div className={styles.sessionDetail} data-v3-unit-indicator="unit-session-log">
       <div className={styles.sessionDetailHead}>
         <div className="min-w-0">
           <p className={styles.sessionStrong}>
-            {formatShortDate(session.dateKey)} · {started.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · {durationSeconds ? formatSeconds(durationSeconds) : session.duration}
+            {formatShortDate(session.dateKey)} · {started.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · {length}
           </p>
           {session.notes ? <p className={styles.noteBody}>{session.notes}</p> : null}
         </div>
-        <button type="button" aria-label="Edit session" aria-expanded={editing} onClick={() => { setEditing(!editing); setError(null) }} disabled={saving} className={styles.smallButtonQuiet}>
-          {editing ? 'Close' : 'Edit'}
-        </button>
+        <div className={styles.sessionActions}>
+          {editing ? (
+            <button type="button" aria-label="Delete session" onClick={() => { setDeleteError(null); setConfirmingDelete(true) }} disabled={saving || deleting} className={styles.smallButtonDanger}>
+              Delete
+            </button>
+          ) : null}
+          <button type="button" aria-label="Edit session" aria-expanded={editing} onClick={() => { setEditing(!editing); setError(null) }} disabled={saving || deleting} className={styles.smallButtonQuiet}>
+            {editing ? 'Close' : 'Edit'}
+          </button>
+        </div>
       </div>
       {snapshots.length ? (
         <div className={styles.sessionSnapshots}>
@@ -1610,6 +1652,20 @@ function PaintSessionLog({ session, unitId, snapshots, onSaved }: {
           <button type="submit" disabled={saving} className={styles.smallButton}>{saving ? 'Saving…' : 'Save session'}</button>
         </form>
       ) : null}
+      <OgDialog
+        open={confirmingDelete}
+        onClose={() => { if (!deleting) setConfirmingDelete(false) }}
+        title="Delete this session?"
+        subtitle={deleteSummary}
+        actions={
+          <>
+            <OgDialogAction variant="danger" onClick={remove} disabled={deleting}>{deleting ? 'Deleting…' : 'Delete session'}</OgDialogAction>
+            <OgDialogAction variant="secondary" onClick={() => setConfirmingDelete(false)} disabled={deleting}>Keep it</OgDialogAction>
+          </>
+        }
+      >
+        {deleteError ? <p role="alert" className={styles.error}>{deleteError}</p> : null}
+      </OgDialog>
     </div>
   )
 }
