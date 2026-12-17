@@ -43,6 +43,7 @@ async function ProjectsTabsContent({
         created_at
       `)
       .eq('user_id', userId)
+      .neq('group_status', 'archived')
       .order('created_at', { ascending: false })
 
     if (projectsError) {

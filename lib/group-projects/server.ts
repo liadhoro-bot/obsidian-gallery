@@ -513,7 +513,8 @@ async function summarize(
 /**
  * Group projects for the Projects folder: the ones this user hosts and the
  * ones they joined. ownedProjectIds are the user's own project ids; hosted
- * group projects among them get group info, joined ones are added.
+ * group projects among them get group info, joined ones are added. Archived
+ * ones are left out, so archiving hides a project without deleting it.
  */
 export async function getGroupProjectsForUser(userId: string, ownedProjectIds: string[]) {
   const db = createServiceRoleClient()
@@ -525,7 +526,8 @@ export async function getGroupProjectsForUser(userId: string, ownedProjectIds: s
 
   const joinedIds = ((data ?? []) as Array<{ project_id: string }>).map((row) => row.project_id)
   const ids = Array.from(new Set([...ownedProjectIds, ...joinedIds]))
-  return summarize(ids, (project) => (project.user_id === userId ? 'host' : 'member'))
+  const projects = await summarize(ids, (project) => (project.user_id === userId ? 'host' : 'member'))
+  return projects.filter((project) => project.status !== 'archived')
 }
 
 export type InviteLookup = {

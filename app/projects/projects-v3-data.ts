@@ -115,6 +115,8 @@ export const getProjectsV3Payload = cache(async (userId: string) => {
         .from('projects')
         .select('id, name, description, created_at')
         .eq('user_id', userId)
+        // Archived projects stay reachable by link but leave the list.
+        .neq('group_status', 'archived')
         .order('created_at', { ascending: false }),
       getDashboardPaintingTableFeed(userId),
       supabase

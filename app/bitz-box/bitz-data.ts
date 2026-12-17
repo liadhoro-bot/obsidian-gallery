@@ -280,6 +280,7 @@ export async function getMoveTargets(supabase: Supabase, userId: string): Promis
       .from('projects')
       .select('id, name, hero_image_url, updated_at')
       .eq('user_id', userId)
+      .neq('group_status', 'archived')
       .order('updated_at', { ascending: false })
       .limit(300),
     supabase

@@ -17,6 +17,7 @@ export default async function NewUnitPage() {
     .from('projects')
     .select('id, name')
     .eq('user_id', user.id)
+    .neq('group_status', 'archived')
     .order('name', { ascending: true })
 
   if (projectsError) {
