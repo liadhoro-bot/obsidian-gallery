@@ -576,6 +576,11 @@
 .editorMessage[data-tone='error'] { background-color: var(--og-status-danger); }
 .editorMessage[data-tone='success'] { background-color: var(--og-status-success); }
 
+.editorRestored {
+  display: grid;
+  gap: 8px;
+}
+
 .editorActions {
   display: flex;
   flex-wrap: wrap;

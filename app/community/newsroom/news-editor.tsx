@@ -3,7 +3,8 @@
 import Image from 'next/image'
 import Link from '@/app/components/navigation-feedback/navigation-link'
 import { useRouter } from '@/app/components/navigation-feedback/navigation-provider'
-import { useRef, useState, useTransition } from 'react'
+import { completeEditorExit, useUnsavedChanges } from '@/app/components/navigation-feedback/unsaved-changes'
+import { useMemo, useRef, useState, useSyncExternalStore, useTransition } from 'react'
 import {
   countWords,
   getNewsAvailability,
@@ -14,7 +15,6 @@ import {
   newsImageRightsLabels,
   slugifyHeadline,
   TARGET_SUMMARY_WORDS,
-  youTubeWatchUrl,
   type NewsArticle,
   type NewsImageRights,
 } from '../news/news-data'
@@ -25,6 +25,7 @@ import {
   withdrawNewsArticle,
   type NewsActionResult,
 } from './actions'
+import { articleFields, clearBackup, mergeFields, hasBackup, readBackup, sameFields, writeBackup } from './editor-backup'
 
 type Message = { tone: 'error' | 'success'; text: string }
 
@@ -35,41 +36,68 @@ function toLocalInputValue(iso: string | null) {
   return new Date(date.getTime() - offsetMs).toISOString().slice(0, 16)
 }
 
+const subscribeToNothing = () => () => {}
+
 // The message lives out here because the form remounts after each save, which
 // clears the picked file so it can't upload twice.
 export default function NewsEditor({ article }: { article: NewsArticle | null }) {
   const [message, setMessage] = useState<Message | null>(null)
+  const [discards, setDiscards] = useState(0)
+  // Unsaved edits live in this browser, so they can only be read once hydrated.
+  const hydrated = useSyncExternalStore(subscribeToNothing, () => true, () => false)
+  const articleId = article?.id ?? null
+  const version = `${articleId ?? 'new'}:${article?.updatedAt ?? ''}:${discards}`
+  // Looked up once per version: the form only remounts when there is something
+  // to bring back, never under someone who is already typing.
+  const canRestore = useMemo(() => hydrated && version !== '' && hasBackup(articleId), [hydrated, version, articleId])
 
   return (
     <NewsEditorForm
-      key={article?.updatedAt ?? 'new'}
+      key={`${version}:${canRestore}`}
       article={article}
+      canRestore={canRestore}
       message={message}
       setMessage={setMessage}
+      onDiscard={() => {
+        clearBackup(articleId)
+        setMessage(null)
+        setDiscards((count) => count + 1)
+      }}
     />
   )
 }
 
 function NewsEditorForm({
   article,
+  canRestore,
   message,
   setMessage,
+  onDiscard,
 }: {
   article: NewsArticle | null
+  canRestore: boolean
   message: Message | null
   setMessage: (message: Message | null) => void
+  onDiscard: () => void
 }) {
   const router = useRouter()
   const formRef = useRef<HTMLFormElement>(null)
   const [isPending, startTransition] = useTransition()
-  const [headline, setHeadline] = useState(article?.headline ?? '')
-  const [summary, setSummary] = useState(article?.summary ?? '')
-  const [category, setCategory] = useState<string>(article?.category ?? 'paints')
+  const articleId = article?.id ?? null
   const [availability] = useState(() => (article ? getNewsAvailability(article) : 'draft'))
-  const [publishAt, setPublishAt] = useState(
-    availability === 'scheduled' ? toLocalInputValue(article?.publishedAt ?? null) : ''
+  const [saved] = useState(() =>
+    articleFields(article, availability === 'scheduled' ? toLocalInputValue(article?.publishedAt ?? null) : '')
   )
-  const [removeImage, setRemoveImage] = useState(false)
+  const [restored] = useState(() => (canRestore ? readBackup(articleId, saved) : null))
+  const initial = restored?.fields ?? saved
+  const [headline, setHeadline] = useState(initial.headline)
+  const [summary, setSummary] = useState(initial.summary)
+  const [category, setCategory] = useState(initial.category)
+  const [publishAt, setPublishAt] = useState(initial.publishAtLocal)
+  const [removeImage, setRemoveImage] = useState(initial.removeImage === '1')
+  const [backupFailed, setBackupFailed] = useState(false)
+  const [dirty, setDirty] = useState(restored !== null)
+  useUnsavedChanges(dirty)
   const [pickedImage, setPickedImage] = useState(false)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [deleteText, setDeleteText] = useState('')
@@ -84,6 +112,25 @@ function NewsEditorForm({
   const showsCurrentImage = Boolean(article?.imageUrl) && !removeImage
   const hasImage = showsCurrentImage || pickedImage
 
+  function keepUnsaved(changes: Partial<Record<string, string>> = {}) {
+    const form = formRef.current
+    if (!form) return
+    const data = new FormData(form)
+    const image = data.get('image')
+    const hadNewImage = image instanceof File && image.size > 0
+    const fields = mergeFields(initial, [...data.entries(), ...Object.entries(changes)])
+    const changed = hadNewImage || !sameFields(fields, saved)
+    setDirty(changed)
+    if (!changed) {
+      clearBackup(articleId)
+      setBackupFailed(false)
+      return
+    }
+    // Edits that were restored still belong to the version they started from.
+    const baseUpdatedAt = restored ? restored.baseUpdatedAt : article?.updatedAt ?? null
+    setBackupFailed(!writeBackup(articleId, { fields, baseUpdatedAt, hadNewImage }))
+  }
+
   function finish(result: NewsActionResult, successText: string) {
     if (!result.ok) {
       setMessage({ tone: 'error', text: result.error })
@@ -93,11 +140,11 @@ function NewsEditorForm({
     if (article) {
       router.refresh()
     } else {
-      router.replace(`/community/newsroom/${result.id}`)
+      completeEditorExit(() => router.replace(`/community/newsroom/${result.id}`))
     }
   }
 
-  function submit(intent: 'save' | 'publish', successText: string) {
+  function submit(intent: 'save' | 'publish', successText: string, thenPreview = false) {
     const form = formRef.current
     if (!form || !form.reportValidity()) return
     const formData = new FormData(form)
@@ -106,7 +153,25 @@ function NewsEditorForm({
     formData.set('publishAt', publishAt ? new Date(publishAt).toISOString() : '')
     setMessage(null)
     startTransition(async () => {
-      finish(await saveNewsArticle(formData), successText)
+      let result: NewsActionResult
+      try {
+        result = await saveNewsArticle(formData)
+      } catch {
+        setMessage({ tone: 'error', text: 'The article could not be saved. Check your connection and try again.' })
+        return
+      }
+      if (result.ok) {
+        clearBackup(articleId)
+        setDirty(false)
+        if (thenPreview) {
+          const previewHref = `/community/newsroom/${result.id}/preview`
+          // After the save's own page refresh, which would otherwise absorb this
+          // step and leave Back skipping the editor.
+          window.setTimeout(() => completeEditorExit(() => router.push(previewHref)), 0)
+          return
+        }
+      }
+      finish(result, successText)
     })
   }
 
@@ -131,7 +196,8 @@ function NewsEditorForm({
     startTransition(async () => {
       const result = await deleteNewsArticle(article.id)
       if (result.ok) {
-        router.replace('/community/newsroom')
+        clearBackup(articleId)
+        completeEditorExit(() => router.replace('/community/newsroom'))
       } else {
         setMessage({ tone: 'error', text: result.error })
       }
@@ -143,6 +209,9 @@ function NewsEditorForm({
       ref={formRef}
       data-v3-community-indicator="section-card"
       className={styles.editor}
+      // Nothing can be typed while a save is on its way, so nothing is missed.
+      inert={isPending}
+      onChange={() => keepUnsaved()}
       onSubmit={(event) => event.preventDefault()}
     >
       {article ? <input type="hidden" name="id" value={article.id} /> : null}
@@ -154,6 +223,27 @@ function NewsEditorForm({
             {availability}
           </span>
           {isLive ? <Link href={newsArticleHref(article.slug)}>View live page</Link> : null}
+        </div>
+      ) : null}
+
+      {restored ? (
+        <div className={styles.editorRestored} role="status">
+          <p className={styles.editorMessage} data-tone="success">
+            Your unsaved changes are back. Save to keep them.
+            {restored.baseUpdatedAt !== (article?.updatedAt ?? null)
+              ? ' The article was also saved since you wrote them; saving replaces that version.'
+              : null}
+            {restored.hadNewImage ? ' Pick your new image again.' : null}
+          </p>
+          <button
+            type="button"
+            className={styles.secondaryAction}
+            onClick={() => {
+              if (window.confirm('Discard your unsaved changes and go back to the saved version?')) onDiscard()
+            }}
+          >
+            Discard unsaved changes
+          </button>
         </div>
       ) : null}
 
@@ -183,7 +273,7 @@ function NewsEditorForm({
         <span>URL slug</span>
         <input
           name="slug"
-          defaultValue={article?.slug ?? ''}
+          defaultValue={initial.slug}
           readOnly={slugLocked}
           placeholder={slugifyHeadline(headline) || 'made-from-the-headline'}
           pattern="[a-z0-9]+(-[a-z0-9]+)*"
@@ -209,27 +299,27 @@ function NewsEditorForm({
 
       <label className={styles.field}>
         <span>Why painters care (optional)</span>
-        <textarea name="whyPaintersCare" rows={2} defaultValue={article?.whyPaintersCare ?? ''} />
+        <textarea name="whyPaintersCare" rows={2} defaultValue={initial.whyPaintersCare} />
       </label>
 
       <label className={styles.field}>
         <span>Manufacturer (optional)</span>
-        <input name="manufacturer" defaultValue={article?.manufacturer ?? ''} />
+        <input name="manufacturer" defaultValue={initial.manufacturer} />
       </label>
 
       <label className={styles.field}>
         <span>Source name{isOfficial ? ' (optional)' : ''}</span>
-        <input name="sourceName" defaultValue={article?.sourceName ?? ''} placeholder="Warhammer Community" />
+        <input name="sourceName" defaultValue={initial.sourceName} placeholder="Warhammer Community" />
       </label>
 
       <label className={styles.field}>
         <span>Original source link{isOfficial ? ' (optional)' : ''}</span>
-        <input name="sourceUrl" type="url" defaultValue={article?.sourceUrl ?? ''} placeholder="https://" />
+        <input name="sourceUrl" type="url" defaultValue={initial.sourceUrl} placeholder="https://" />
       </label>
 
       <label className={styles.field}>
         <span>Date the source announced it{isOfficial ? ' (optional)' : ''}</span>
-        <input name="sourcePublishedAt" type="date" defaultValue={article?.sourcePublishedAt ?? ''} />
+        <input name="sourcePublishedAt" type="date" defaultValue={initial.sourcePublishedAt} />
       </label>
 
       <label className={styles.field}>
@@ -237,7 +327,7 @@ function NewsEditorForm({
         <input
           name="videoUrl"
           type="url"
-          defaultValue={article?.videoId ? youTubeWatchUrl(article.videoId) : ''}
+          defaultValue={initial.videoUrl}
           placeholder="https://www.youtube.com/watch?v=…"
         />
         <span className={styles.fieldHint}>
@@ -268,7 +358,10 @@ function NewsEditorForm({
         <button
           type="button"
           className={styles.secondaryAction}
-          onClick={() => setRemoveImage(true)}
+          onClick={() => {
+            setRemoveImage(true)
+            keepUnsaved({ removeImage: '1' })
+          }}
         >
           Remove image and use artwork
         </button>
@@ -278,7 +371,7 @@ function NewsEditorForm({
         <>
           <label className={styles.field}>
             <span>Image rights</span>
-            <select name="imageRights" defaultValue={article?.imageRights ?? ''}>
+            <select name="imageRights" defaultValue={initial.imageRights}>
               <option value="">Choose…</option>
               {(Object.keys(newsImageRightsLabels) as NewsImageRights[]).map((option) => (
                 <option key={option} value={option}>
@@ -289,11 +382,11 @@ function NewsEditorForm({
           </label>
           <label className={styles.field}>
             <span>Image description</span>
-            <input name="imageAlt" defaultValue={article?.imageAlt ?? ''} />
+            <input name="imageAlt" defaultValue={initial.imageAlt} />
           </label>
           <label className={styles.field}>
             <span>Image credit (optional)</span>
-            <input name="imageCredit" defaultValue={article?.imageCredit ?? ''} />
+            <input name="imageCredit" defaultValue={initial.imageCredit} />
           </label>
         </>
       ) : null}
@@ -302,6 +395,7 @@ function NewsEditorForm({
         <label className={styles.field}>
           <span>Publish time (optional)</span>
           <input
+            name="publishAtLocal"
             type="datetime-local"
             value={publishAt}
             onChange={(event) => setPublishAt(event.target.value)}
@@ -315,6 +409,12 @@ function NewsEditorForm({
       {message ? (
         <p className={styles.editorMessage} data-tone={message.tone} role="status">
           {message.text}
+        </p>
+      ) : null}
+
+      {backupFailed ? (
+        <p className={styles.editorMessage} data-tone="error" role="status">
+          This browser can&apos;t keep a copy of your changes. Save before you leave the page.
         </p>
       ) : null}
 
@@ -350,7 +450,16 @@ function NewsEditorForm({
             Save changes
           </button>
         )}
-        {article ? (
+        {article && (availability === 'draft' || availability === 'retracted') ? (
+          <button
+            type="button"
+            className={styles.secondaryAction}
+            disabled={isPending}
+            onClick={() => submit('save', 'Draft saved.', true)}
+          >
+            Save and preview
+          </button>
+        ) : article ? (
           <Link href={`/community/newsroom/${article.id}/preview`} className={styles.secondaryAction}>
             Preview saved version
           </Link>
