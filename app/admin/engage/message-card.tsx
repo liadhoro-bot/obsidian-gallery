@@ -3,6 +3,7 @@
 import { useState, useTransition } from 'react'
 import Image from 'next/image'
 import { renderMessage } from '../../../lib/engage/candidates'
+import { REWARD_PUSH_KEYS } from '../../../lib/engage/guide-reward-rules'
 import { POPUP_IMAGE_LIBRARY, popupImageOf } from '../../../lib/engage/popup-images'
 import {
   LIFECYCLE_LABELS,
@@ -68,7 +69,9 @@ export default function MessageCard({
       next === 'live' &&
       !window.confirm(
         message.surface === 'push'
-          ? 'Go live? Eligible users will receive this push on the next daily run.'
+          ? REWARD_PUSH_KEYS.includes(message.key)
+            ? 'Go live? From now on, guide owners with push on get this the moment it happens.'
+            : 'Go live? Eligible users will receive this push on the next daily run.'
           : 'Go live? Eligible users will start seeing this in the app.'
       )
     ) {

@@ -1,3 +1,4 @@
+import { REWARD_POPUP_KEYS } from './guide-reward-rules'
 import { popupImageOf } from './popup-images'
 import type {
   EngagementMessage,
@@ -132,6 +133,13 @@ export function eligibleTarget(
         ? { targetId: lifecycle.social_reward_recipe_id }
         : null
 
+    // Only what no push has told them (guide-reward-rules.ts). The pushes
+    // themselves go out when it happens, not from the daily run.
+    case 'guide_saved_popup':
+      return lifecycle.guide_rewards?.save ? { targetId: lifecycle.guide_rewards.save } : null
+    case 'guide_liked_popup':
+      return lifecycle.guide_rewards?.like ? { targetId: lifecycle.guide_rewards.like } : null
+
     // Push opt-in comes first (it is what lets us reach people later).
     // Popup: Active users get the "keep your bench warm" ask, everyone else
     // coming back gets the "grey pile" ask. Topper: the one-line follow-up
@@ -215,7 +223,9 @@ export function pickInAppCandidate(
     if (device.pathname.startsWith('/paint-mode') && message.key !== 'assigned_guide_session_topper') {
       continue
     }
-    if (isSuppressed(lifecycle, message.message_family, now)) continue
+    // Guide rewards are each told once, so the family mute (for repeats of
+    // the same nudge) would only hide real news.
+    if (!REWARD_POPUP_KEYS.includes(message.key) && isSuppressed(lifecycle, message.message_family, now)) continue
 
     const target = eligibleTarget(message, lifecycle, now, device)
     if (!target) continue

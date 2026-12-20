@@ -4,6 +4,8 @@ import { createServiceRoleClient } from '../../../utils/supabase/service-role'
 import { isCurrentUserAdmin } from '../../../lib/admin'
 import { eligibleTarget } from '../../../lib/engage/candidates'
 import { planPushes } from '../../../lib/engage/push-dispatch'
+import { REWARD_PUSH_KEYS } from '../../../lib/engage/guide-reward-rules'
+import { loadGuideRewards } from '../../../lib/engage/guide-rewards'
 import { messageLabel, simulateUser, type UserPlan } from '../../../lib/engage/simulate'
 import {
   LIFECYCLE_LABELS,
@@ -138,16 +140,20 @@ async function loadOverview() {
   const since = new Date(now - 30 * DAY).toISOString()
   const service = createServiceRoleClient()
   const { planned, messages, refreshed } = await planPushes(now, { refresh: true })
-  const [{ data: lifecycleRows }, { data: deliveries }, { data: profiles }] = await Promise.all([
+  const [{ data: lifecycleRows }, { data: deliveries }, { data: profiles }, rewards] = await Promise.all([
     service.from('user_lifecycle').select('*'),
     service
       .from('engagement_deliveries')
       .select('message_key, channel, status, is_preview')
       .gte('created_at', since),
     service.from('profiles').select('id, display_name, username, email'),
+    loadGuideRewards(),
   ])
 
-  const lifecycles = (lifecycleRows ?? []) as UserLifecycle[]
+  const lifecycles = ((lifecycleRows ?? []) as UserLifecycle[]).map((row) => ({
+    ...row,
+    guide_rewards: rewards.get(row.user_id),
+  }))
   const unitIds = [...new Set(lifecycles.map((row) => row.focus_unit_id).filter((id): id is string => Boolean(id)))]
   const { data: units } = unitIds.length
     ? await service.from('units').select('id, name').in('id', unitIds)
@@ -300,11 +306,12 @@ export default async function AdminEngagePage() {
   const groups: { surface: MessageSurface; title: string; note: string }[] = [
     { surface: 'popup', title: 'Popups', note: 'One per app session, 2 seconds after the app opens.' },
     { surface: 'topper', title: 'Toppers', note: 'A one-line strip above the bottom bar. Title and button only.' },
-    { surface: 'push', title: 'Pushes', note: 'Daily at 16:00 UTC. One per person per run, at most 2 a week.' },
+    { surface: 'push', title: 'Pushes', note: 'Daily at 16:00 UTC. One per person per run, at most 2 a week. Guide likes and saves go out as they happen.' },
     { surface: 'email', title: 'Email', note: 'Not sent automatically. Use the personal list above.' },
   ]
 
   function audienceFact(message: EngagementMessage) {
+    if (REWARD_PUSH_KEYS.includes(message.key)) return 'Sent as it happens, not in the daily run.'
     const eligible = lifecycles.filter((row) => eligibleTarget(message, row, now) !== null)
     const parts = STATE_ORDER.map((state) => [state, eligible.filter((row) => row.lifecycle_state === state).length] as const)
       .filter(([, count]) => count > 0)

@@ -3,6 +3,8 @@
 import { createClient } from '../../utils/supabase/server'
 import { isCurrentUserAdmin } from '../../lib/admin'
 import { eligibleTarget, pickInAppCandidate, renderMessage, type DeviceInfo } from '../../lib/engage/candidates'
+import { REWARD_POPUP_KEYS } from '../../lib/engage/guide-reward-rules'
+import { loadGuideRewards } from '../../lib/engage/guide-rewards'
 import { loadMessages, resolveContext } from '../../lib/engage/server'
 import type {
   NotificationEventType,
@@ -47,6 +49,15 @@ export async function recordVisitAndGetPrompt(
   const messages = await loadMessages(supabase)
   const now = Date.now()
 
+  const previewsReward = previewKey ? REWARD_POPUP_KEYS.includes(previewKey) : false
+  if (previewsReward || messages.some((m) => REWARD_POPUP_KEYS.includes(m.key) && m.status === 'live')) {
+    const rewards = await loadGuideRewards(user.id).catch((rewardError) => {
+      console.error('[engage] guide rewards failed', rewardError)
+      return null
+    })
+    row.guide_rewards = rewards?.get(user.id)
+  }
+
   if (previewKey) {
     if (!(await isCurrentUserAdmin(user.id))) return null
     const message = messages.find((candidate) => candidate.key === previewKey)
@@ -56,7 +67,7 @@ export async function recordVisitAndGetPrompt(
     const target =
       eligibleTarget(message, row, now)?.targetId ??
       (message.cta_path.includes('{recipe_id}')
-        ? row.latest_unassigned_saved_recipe_id
+        ? (previewsReward ? row.social_reward_recipe_id : null) ?? row.latest_unassigned_saved_recipe_id
         : row.focus_unit_id ?? row.last_session_unit_id)
     const context = await resolveContext(supabase, message, target)
     return renderMessage(message, target, context, true)

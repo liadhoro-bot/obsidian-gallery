@@ -16,7 +16,11 @@ export const MESSAGE_LABELS: Record<string, string> = {
   stale_unit_push: 'Unit on the bench',
   at_risk_return_push: 'One session is enough',
   dormant_return_push: 'Still on the bench',
-  social_reward_push: 'Someone saved your guide',
+  guide_saved_push: 'Guide saved · push',
+  guide_liked_push: 'Guide liked · push',
+  guide_saved_popup: 'Guide saved · popup',
+  guide_liked_popup: 'Guide liked · popup',
+  social_reward_push: 'Guide liked or saved (retired)',
   at_risk_return_email: 'Personal email',
 }
 

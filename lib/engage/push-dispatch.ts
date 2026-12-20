@@ -3,6 +3,7 @@ import 'server-only'
 import { createServiceRoleClient } from '../../utils/supabase/service-role'
 import { isPushConfigured, sendPushToUser } from '../push/send'
 import { eligibleTarget, pushCadenceAllows, renderMessage } from './candidates'
+import { REWARD_PUSH_KEYS } from './guide-reward-rules'
 import { loadMessages, resolveContext } from './server'
 import type { EngagementMessage, LifecycleState, RenderedMessage, UserLifecycle } from './types'
 
@@ -53,6 +54,8 @@ async function loadRecentPushTimes(sinceMs: number) {
     .eq('channel', 'push')
     .eq('status', 'sent')
     .eq('is_preview', false)
+    // Guide likes and saves don't use up the weekly nudges.
+    .not('message_key', 'in', `(${REWARD_PUSH_KEYS.join(',')})`)
     .gte('created_at', new Date(sinceMs).toISOString())
   if (error) throw new Error(error.message)
   const byUser = new Map<string, number[]>()

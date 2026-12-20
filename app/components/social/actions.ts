@@ -2,9 +2,11 @@
 
 import { revalidatePath, revalidateTag } from 'next/cache'
 import { redirect } from 'next/navigation'
+import { after } from 'next/server'
 import { createClient } from '../../../utils/supabase/server'
 import { captureServerEvent } from '../../../utils/analytics/server'
 import { sendReportNotification } from './report-email'
+import { notifyGuideReward } from '../../../lib/engage/guide-rewards'
 import { createPerfTimer } from '../../../utils/perf/server'
 
 type ToggleResult = {
@@ -84,6 +86,7 @@ export async function toggleRecipeLike(recipeId: string): Promise<ToggleResult> 
   })
 
   if (error && !isDuplicateError(error)) throw error
+  if (!error) after(() => notifyGuideReward('like', recipeId, user.id))
 
   await captureServerEvent({
     distinctId: user.id,
@@ -215,6 +218,7 @@ export async function toggleRecipeSave(recipeId: string): Promise<ToggleResult> 
   })
 
   if (error && !isDuplicateError(error)) throw error
+  if (!error) after(() => notifyGuideReward('save', recipeId, user.id))
   perf.mark('Supabase mutation')
 
   await captureServerEvent({

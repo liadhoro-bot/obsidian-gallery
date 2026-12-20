@@ -1,3 +1,5 @@
+import type { GuideRewards } from './guide-reward-rules'
+
 // ENGAGE lifecycle + message types. Mirrors the user_lifecycle and
 // engagement_messages tables (migration 20261121120000_add_engage_lifecycle).
 
@@ -88,6 +90,8 @@ export type UserLifecycle = {
   message_family_last_at: Record<string, string>
   message_family_suppressed_until: Record<string, string>
   computed_at: string
+  /** Not a column: attached by loadGuideRewards where it is needed. */
+  guide_rewards?: GuideRewards
 }
 
 /** The personal objects a message can refer to, resolved to names. */
