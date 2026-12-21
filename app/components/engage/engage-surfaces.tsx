@@ -13,6 +13,8 @@ type SurfaceProps = {
   message: RenderedMessage
   onAct: () => void
   onDismiss: () => void
+  /** Follows message.secondary; without one the second button is "Not now". */
+  onSecondary?: () => void
   busy?: boolean
   error?: string | null
 }
@@ -52,6 +54,7 @@ export function PopupView({
   message,
   onAct,
   onDismiss,
+  onSecondary,
   busy = false,
   error = null,
   modal = true,
@@ -106,9 +109,20 @@ export function PopupView({
             >
               {busy ? 'Turning on…' : message.ctaLabel}
             </button>
-            <button type="button" className={dialogStyles.action} data-variant="secondary" onClick={onDismiss}>
-              Not now
-            </button>
+            {message.secondary ? (
+              <button
+                type="button"
+                className={dialogStyles.action}
+                data-variant="secondary"
+                onClick={onSecondary ?? onDismiss}
+              >
+                {message.secondary.label}
+              </button>
+            ) : (
+              <button type="button" className={dialogStyles.action} data-variant="secondary" onClick={onDismiss}>
+                Not now
+              </button>
+            )}
           </div>
         </div>
       </div>

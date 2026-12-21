@@ -120,6 +120,8 @@ export type RenderedMessage = {
   isPreview: boolean
   /** Popup photo path, or null for none. */
   image?: string | null
+  /** A second way forward in place of "Not now" (the corner X still dismisses). */
+  secondary?: { label: string; path: string } | null
 }
 
 export type NotificationEventType =

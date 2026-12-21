@@ -179,6 +179,15 @@ function fill(template: string, context: MessageContext) {
     .replaceAll('{guide_id}', context.recipeId ?? '')
 }
 
+/**
+ * The "Schedule instead" button on the unit-created popups: the unit's
+ * Workflow tab with the schedule-a-session dialog already open.
+ */
+function secondaryAction(message: EngagementMessage, context: MessageContext) {
+  if (!UNIT_CREATED_KEYS.includes(message.key) || !context.unitId) return null
+  return { label: 'Schedule instead', path: `/units/${context.unitId}?tab=workflow&schedule=1` }
+}
+
 export function renderMessage(
   message: EngagementMessage,
   targetId: string | null,
@@ -198,6 +207,7 @@ export function renderMessage(
     targetId,
     isPreview,
     image: popupImageOf(message),
+    secondary: secondaryAction(message, context),
   }
 }
 

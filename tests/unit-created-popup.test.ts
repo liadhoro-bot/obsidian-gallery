@@ -89,3 +89,16 @@ test('{unit_count} fills in, with a fallback', () => {
   assert.equal(renderMessage(message, 'u1', { unitCount: 4 }, false).title, 'Brilliant! 4 units ready and waiting')
   assert.equal(renderMessage(message, 'u1', {}, false).title, 'Brilliant! More units ready and waiting')
 })
+
+test('unit-created popups offer "Schedule instead" on that unit; others keep "Not now"', () => {
+  const message = (key: string) =>
+    ({ key, surface: 'popup', message_family: 'x', title: 't', body: 'b', cta_label: 'Go', cta_path: '/units/{unit_id}?tab=paint&autostart=1', image_path: null }) as unknown as EngagementMessage
+  for (const key of Object.values(UNIT_CREATED_KEY)) {
+    assert.deepEqual(renderMessage(message(key), 'u1', { unitId: 'u1' }, false).secondary, {
+      label: 'Schedule instead',
+      path: '/units/u1?tab=workflow&schedule=1',
+    })
+  }
+  assert.equal(renderMessage(message('saved_guide_assign_popup'), 'u1', { unitId: 'u1' }, false).secondary, null)
+  assert.equal(renderMessage(message(UNIT_CREATED_KEY.first), null, {}, false).secondary, null)
+})

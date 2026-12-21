@@ -101,7 +101,15 @@ function useMessageActions(message: RenderedMessage, onClose: () => void) {
     onClose()
   }, [isOptIn, message, onClose])
 
-  return { act, dismiss, busy: isOptIn && push.busy, error: isOptIn ? push.error : null }
+  // "Schedule instead" and the like: a click on the message, just elsewhere.
+  const secondary = useCallback(() => {
+    if (!message.secondary) return
+    void recordEngagementDelivery(message.key, 'clicked', message.targetId, message.isPreview).catch(() => {})
+    onClose()
+    router.push(message.secondary.path)
+  }, [message, onClose, router])
+
+  return { act, dismiss, secondary, busy: isOptIn && push.busy, error: isOptIn ? push.error : null }
 }
 
 function Topper({ message, onClose }: { message: RenderedMessage; onClose: () => void }) {
@@ -110,7 +118,7 @@ function Topper({ message, onClose }: { message: RenderedMessage; onClose: () =>
 }
 
 function Popup({ message, onClose }: { message: RenderedMessage; onClose: () => void }) {
-  const { act, dismiss, busy, error } = useMessageActions(message, onClose)
+  const { act, dismiss, secondary, busy, error } = useMessageActions(message, onClose)
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -120,7 +128,9 @@ function Popup({ message, onClose }: { message: RenderedMessage; onClose: () => 
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [dismiss])
 
-  return <PopupView message={message} onAct={act} onDismiss={dismiss} busy={busy} error={error} />
+  return (
+    <PopupView message={message} onAct={act} onDismiss={dismiss} onSecondary={secondary} busy={busy} error={error} />
+  )
 }
 
 export default function EngageHost() {

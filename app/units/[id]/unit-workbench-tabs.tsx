@@ -1089,7 +1089,18 @@ export function WorkflowTab({ unit, autoStart, onLocalUnitChange }: {
   onLocalUnitChange: LocalUnitUpdater
 }) {
   const router = useRouter()
-  const [dialog, setDialog] = useState<{ kind: 'schedule'; session: ScheduledPaintSession | null } | { kind: 'log' } | null>(null)
+  const searchParams = useSearchParams()
+  // ?schedule=1 (the new-unit popup's "Schedule instead") opens the schedule
+  // dialog once; the param is dropped so Back or a refresh doesn't reopen it.
+  const [dialog, setDialog] = useState<{ kind: 'schedule'; session: ScheduledPaintSession | null } | { kind: 'log' } | null>(
+    () => (searchParams.get('schedule') === '1' ? { kind: 'schedule', session: null } : null)
+  )
+  useEffect(() => {
+    const url = new URL(window.location.href)
+    if (url.searchParams.get('schedule') !== '1') return
+    url.searchParams.delete('schedule')
+    window.history.replaceState(null, '', url)
+  }, [])
   const workflow = unit.workflow ?? EMPTY_UNIT_WORKFLOW
   const { current } = summarizeWorkflow(workflow.steps)
 
