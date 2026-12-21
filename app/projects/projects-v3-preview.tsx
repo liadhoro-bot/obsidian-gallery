@@ -399,7 +399,7 @@ export default function ProjectsV3Preview({
         setUnitImagePreview(null)
         setActiveTab('units')
         setIsCreateOpen(false)
-        router.push(`/units/${result.unitId}`)
+        router.push(`/units/${result.unitId}?unit_created=1`)
         router.refresh()
       } catch (error) {
         setCreateError(

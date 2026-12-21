@@ -20,6 +20,9 @@ export const MESSAGE_LABELS: Record<string, string> = {
   guide_liked_push: 'Guide liked · push',
   guide_saved_popup: 'Guide saved · popup',
   guide_liked_popup: 'Guide liked · popup',
+  unit_created_first_popup: 'Unit created · first unit',
+  unit_created_next_popup: 'Unit created · already paints',
+  unit_created_unpainted_popup: 'Unit created · never painted',
   social_reward_push: 'Guide liked or saved (retired)',
   at_risk_return_email: 'Personal email',
 }

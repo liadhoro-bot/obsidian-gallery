@@ -81,7 +81,7 @@ export default function NewUnitForm({ projects }: NewUnitFormProps) {
         return
       }
 
-      router.push(`/units/${result.unitId}`)
+      router.push(`/units/${result.unitId}?unit_created=1`)
     })
   }
 

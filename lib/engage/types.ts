@@ -1,4 +1,5 @@
 import type { GuideRewards } from './guide-reward-rules'
+import type { UnitCreated } from './unit-created-rules'
 
 // ENGAGE lifecycle + message types. Mirrors the user_lifecycle and
 // engagement_messages tables (migration 20261121120000_add_engage_lifecycle).
@@ -92,12 +93,16 @@ export type UserLifecycle = {
   computed_at: string
   /** Not a column: attached by loadGuideRewards where it is needed. */
   guide_rewards?: GuideRewards
+  /** Not a column: attached by loadUnitCreated where it is needed. */
+  unit_created?: UnitCreated | null
 }
 
 /** The personal objects a message can refer to, resolved to names. */
 export type MessageContext = {
   unitId?: string | null
   unitName?: string | null
+  /** How many units the user has, for {unit_count}. */
+  unitCount?: number | null
   recipeId?: string | null
   guideName?: string | null
 }

@@ -6,6 +6,8 @@ import { eligibleTarget, pickInAppCandidate, renderMessage, type DeviceInfo } fr
 import { REWARD_POPUP_KEYS } from '../../lib/engage/guide-reward-rules'
 import { loadGuideRewards } from '../../lib/engage/guide-rewards'
 import { loadMessages, resolveContext } from '../../lib/engage/server'
+import { loadUnitCreated } from '../../lib/engage/unit-created'
+import { UNIT_CREATED_KEYS } from '../../lib/engage/unit-created-rules'
 import type {
   NotificationEventType,
   RenderedMessage,
@@ -56,6 +58,19 @@ export async function recordVisitAndGetPrompt(
       return null
     })
     row.guide_rewards = rewards?.get(user.id)
+  }
+
+  const previewsUnitCreated = previewKey ? UNIT_CREATED_KEYS.includes(previewKey) : false
+  if (
+    previewsUnitCreated ||
+    (!previewKey && messages.some((m) => UNIT_CREATED_KEYS.includes(m.key) && m.status === 'live'))
+  ) {
+    row.unit_created = await loadUnitCreated(user.id, previewKey ? null : device.createdUnitId).catch(
+      (unitError) => {
+        console.error('[engage] unit created failed', unitError)
+        return null
+      }
+    )
   }
 
   if (previewKey) {

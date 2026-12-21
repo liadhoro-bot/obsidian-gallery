@@ -1,5 +1,6 @@
 import { REWARD_POPUP_KEYS } from './guide-reward-rules'
 import { popupImageOf } from './popup-images'
+import { UNIT_CREATED_KEYS } from './unit-created-rules'
 import type {
   EngagementMessage,
   MessageContext,
@@ -27,6 +28,8 @@ export type DeviceInfo = {
   popupShownThisSession: boolean
   /** The current page (some surfaces stay out of the way on certain pages). */
   pathname: string
+  /** The unit the create form just landed on (?unit_created=1): only its popup may show. */
+  createdUnitId?: string | null
 }
 
 export type Candidate = {
@@ -140,6 +143,12 @@ export function eligibleTarget(
     case 'guide_liked_popup':
       return lifecycle.guide_rewards?.like ? { targetId: lifecycle.guide_rewards.like } : null
 
+    // Right after a unit is created (unit-created-rules.ts picks the version).
+    case 'unit_created_first_popup':
+    case 'unit_created_next_popup':
+    case 'unit_created_unpainted_popup':
+      return lifecycle.unit_created?.key === message.key ? { targetId: lifecycle.unit_created.unitId } : null
+
     // Push opt-in comes first (it is what lets us reach people later).
     // Popup: Active users get the "keep your bench warm" ask, everyone else
     // coming back gets the "grey pile" ask. Topper: the one-line follow-up
@@ -162,6 +171,7 @@ export function eligibleTarget(
 
 function fill(template: string, context: MessageContext) {
   return template
+    .replaceAll('{unit_count}', context.unitCount ? String(context.unitCount) : 'More')
     .replaceAll('{unit}', context.unitName?.trim() || 'Your unit')
     .replaceAll('{guide}', context.guideName?.trim() || 'Your Guide')
     .replaceAll('{unit_id}', context.unitId ?? '')
@@ -216,16 +226,26 @@ export function pickInAppCandidate(
   const ranked = messages
     .filter((message) => message.surface === 'popup' || message.surface === 'topper')
     .filter((message) => message.status === 'live' || (includeReview && message.status === 'review'))
-    .sort((a, b) => a.priority - b.priority || (a.v1_number ?? 99) - (b.v1_number ?? 99))
+    // A just-created unit is the moment to celebrate; it goes ahead of equals.
+    .sort(
+      (a, b) =>
+        a.priority - b.priority ||
+        Number(!UNIT_CREATED_KEYS.includes(a.key)) - Number(!UNIT_CREATED_KEYS.includes(b.key)) ||
+        (a.v1_number ?? 99) - (b.v1_number ?? 99)
+    )
 
   for (const message of ranked) {
-    if (message.surface === 'popup' && device.popupShownThisSession) continue
+    const isUnitCreated = UNIT_CREATED_KEYS.includes(message.key)
+    if (device.createdUnitId && !isUnitCreated) continue
+    // The celebration answers what they just did, so it isn't held back by
+    // a popup seen earlier in the session.
+    if (message.surface === 'popup' && device.popupShownThisSession && !device.createdUnitId) continue
     if (device.pathname.startsWith('/paint-mode') && message.key !== 'assigned_guide_session_topper') {
       continue
     }
-    // Guide rewards are each told once, so the family mute (for repeats of
-    // the same nudge) would only hide real news.
-    if (!REWARD_POPUP_KEYS.includes(message.key) && isSuppressed(lifecycle, message.message_family, now)) continue
+    // Guide rewards and new units are each told once, so the family mute
+    // (for repeats of the same nudge) would only hide real news.
+    if (!REWARD_POPUP_KEYS.includes(message.key) && !isUnitCreated && isSuppressed(lifecycle, message.message_family, now)) continue
 
     const target = eligibleTarget(message, lifecycle, now, device)
     if (!target) continue

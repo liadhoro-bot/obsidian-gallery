@@ -244,7 +244,7 @@ export default function MessageCard({
                     </div>
                   </div>
                   <p className="text-[0.7rem] text-white/40">
-                    Use {'{unit}'} and {'{guide}'} for the user&apos;s own unit and guide names.
+                    Use {'{unit}'} and {'{guide}'} for the user&apos;s own unit and guide names, {'{unit_count}'} for how many units they have.
                     {message.surface === 'topper' ? ' Toppers show only the title and the button.' : ''}
                   </p>
                   <div className="flex gap-2">

@@ -138,12 +138,23 @@ export default function EngageHost() {
     let cancelled = false
     let completed = false
     let timer: ReturnType<typeof setTimeout> | undefined
-    const previewKey = new URL(window.location.href).searchParams.get('engage_preview')
+    const url = new URL(window.location.href)
+    const previewKey = url.searchParams.get('engage_preview')
+    // The create-unit forms land here with ?unit_created=1: celebrate now,
+    // whatever the usual once-per-10-minutes check says.
+    const createdUnitId =
+      url.searchParams.get('unit_created') === '1' ? (pathname.match(/^\/units\/([^/]+)$/)?.[1] ?? null) : null
+    if (createdUnitId) {
+      url.searchParams.delete('unit_created')
+      // Keep Next's router state; only the address bar changes, so a refresh
+      // or Back doesn't celebrate twice.
+      window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`)
+    }
 
     // One check per app open, then at most every 10 minutes on navigation.
     const now = Date.now()
-    if (!previewKey && visible.current) return
-    if (!previewKey && lastCheck.current && now - lastCheck.current.at < CHECK_INTERVAL_MS) return
+    if (!previewKey && !createdUnitId && visible.current) return
+    if (!previewKey && !createdUnitId && lastCheck.current && now - lastCheck.current.at < CHECK_INTERVAL_MS) return
     lastCheck.current = { path: pathname, at: now }
 
     async function run() {
@@ -170,6 +181,7 @@ export default function EngageHost() {
                 : 'unsupported',
           popupShownThisSession: !previewKey && readSession(POPUP_SESSION_KEY) === '1',
           pathname,
+          createdUnitId,
         },
         previewKey
       ).catch(() => null)
@@ -179,11 +191,12 @@ export default function EngageHost() {
       if (!next) return
       if (next.surface === 'popup') {
         if (!next.isPreview) writeSession(POPUP_SESSION_KEY, '1')
-        // Never interrupt the moment the app opens.
+        // Never interrupt the moment the app opens. The unit-created popup
+        // answers a tap, so it only waits for the unit page to draw.
         timer = setTimeout(() => {
           if (cancelled || (!next.isPreview && anotherOverlayIsOpen())) return
           setMessage(next)
-        }, next.isPreview ? 600 : POPUP_DELAY_MS)
+        }, next.isPreview || createdUnitId ? 600 : POPUP_DELAY_MS)
       } else if (next.isPreview || !anotherOverlayIsOpen()) {
         setMessage(next)
       }

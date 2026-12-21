@@ -30,6 +30,15 @@ export async function resolveContext(
     return { recipeId: targetId, guideName: (data as { name?: string } | null)?.name ?? null }
   }
 
-  const { data } = await supabase.from('units').select('id, name').eq('id', targetId).maybeSingle()
-  return { unitId: targetId, unitName: (data as { name?: string } | null)?.name ?? null }
+  const { data } = await supabase.from('units').select('id, name, user_id').eq('id', targetId).maybeSingle()
+  const unit = data as { name?: string; user_id?: string } | null
+  const context: MessageContext = { unitId: targetId, unitName: unit?.name ?? null }
+  if (unit?.user_id && `${message.title} ${message.body} ${message.cta_label}`.includes('{unit_count}')) {
+    const { count } = await supabase
+      .from('units')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', unit.user_id)
+    context.unitCount = count ?? null
+  }
+  return context
 }

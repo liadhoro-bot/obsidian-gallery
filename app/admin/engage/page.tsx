@@ -6,6 +6,7 @@ import { eligibleTarget } from '../../../lib/engage/candidates'
 import { planPushes } from '../../../lib/engage/push-dispatch'
 import { REWARD_PUSH_KEYS } from '../../../lib/engage/guide-reward-rules'
 import { loadGuideRewards } from '../../../lib/engage/guide-rewards'
+import { UNIT_CREATED_KEYS } from '../../../lib/engage/unit-created-rules'
 import { messageLabel, simulateUser, type UserPlan } from '../../../lib/engage/simulate'
 import {
   LIFECYCLE_LABELS,
@@ -25,7 +26,7 @@ export const dynamic = 'force-dynamic'
 export const maxDuration = 60
 
 const DAY = 24 * 60 * 60 * 1000
-const SAMPLE = { unitId: 'sample', unitName: 'Tomb Guard', recipeId: 'sample', guideName: 'Weathered Bronze' }
+const SAMPLE = { unitId: 'sample', unitName: 'Tomb Guard', unitCount: 4, recipeId: 'sample', guideName: 'Weathered Bronze' }
 
 // Display order: active first, then the people we are trying to win back.
 const STATE_ORDER: LifecycleState[] = ['active', 'passive', 'at_risk', 'dormant', 'unactivated']
@@ -304,13 +305,14 @@ export default async function AdminEngagePage() {
   ]
 
   const groups: { surface: MessageSurface; title: string; note: string }[] = [
-    { surface: 'popup', title: 'Popups', note: 'One per app session, 2 seconds after the app opens.' },
+    { surface: 'popup', title: 'Popups', note: 'One per app session, 2 seconds after the app opens. Unit-created popups show the moment a unit is created.' },
     { surface: 'topper', title: 'Toppers', note: 'A one-line strip above the bottom bar. Title and button only.' },
     { surface: 'push', title: 'Pushes', note: 'Daily at 16:00 UTC. One per person per run, at most 2 a week. Guide likes and saves go out as they happen.' },
     { surface: 'email', title: 'Email', note: 'Not sent automatically. Use the personal list above.' },
   ]
 
   function audienceFact(message: EngagementMessage) {
+    if (UNIT_CREATED_KEYS.includes(message.key)) return 'Shown right after someone creates a unit, once per unit.'
     if (REWARD_PUSH_KEYS.includes(message.key)) return 'Sent as it happens, not in the daily run.'
     const eligible = lifecycles.filter((row) => eligibleTarget(message, row, now) !== null)
     const parts = STATE_ORDER.map((state) => [state, eligible.filter((row) => row.lifecycle_state === state).length] as const)
