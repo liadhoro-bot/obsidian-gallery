@@ -110,7 +110,14 @@ self.addEventListener('notificationclick', (event) => {
     self.location.origin
   )
   // Only ever open pages on this site.
-  const url = target.origin === self.location.origin ? target.href : self.location.origin
+  const sameOrigin = target.origin === self.location.origin
+  const opened = sameOrigin ? target : new URL(self.location.origin)
+  // Tells analytics this visit started from a notification tap, and which one.
+  opened.searchParams.set('og_entry', 'push')
+  if (event.notification.tag) {
+    opened.searchParams.set('og_push', event.notification.tag)
+  }
+  const url = opened.href
 
   event.waitUntil(
     self.clients

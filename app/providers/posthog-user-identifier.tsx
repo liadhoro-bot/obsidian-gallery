@@ -1,7 +1,11 @@
 'use client'
 
 import { useEffect } from 'react'
-import { identifyPostHog, resetPostHog } from '../../utils/analytics/client'
+import {
+  getPostHogClient,
+  identifyPostHog,
+  resetPostHog,
+} from '../../utils/analytics/client'
 
 const INTERNAL_EMAILS = [
   'liadhoro@gmail.com',
@@ -17,6 +21,10 @@ export default function PostHogUserIdentifier() {
   useEffect(() => {
     if (process.env.NODE_ENV !== 'production') return
     if (!process.env.NEXT_PUBLIC_POSTHOG_KEY) return
+
+    // Load PostHog for every visitor, signed in or not, so each visit records
+    // how it started (app_opened) and every screen along the way.
+    void getPostHogClient()
 
     let isMounted = true
 

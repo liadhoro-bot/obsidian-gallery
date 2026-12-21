@@ -1,6 +1,7 @@
 import { PostHog } from 'posthog-node'
 import { after } from 'next/server'
-import { cookies } from 'next/headers'
+import { cookies, headers } from 'next/headers'
+import { getScreenInfoFromUrl, type ScreenInfo } from './screens'
 import { POSTHOG_SESSION_COOKIE } from './session-cookie'
 
 let posthogClient: PostHog | null = null
@@ -35,6 +36,16 @@ async function readBrowserSessionId() {
   }
 }
 
+// Server actions and API calls come from a page; its URL is in the Referer
+// header, which says which screen the action was taken on.
+async function readRequestScreen(): Promise<ScreenInfo | null> {
+  try {
+    return getScreenInfoFromUrl((await headers()).get('referer'))
+  } catch {
+    return null
+  }
+}
+
 export async function captureServerEvent({
   distinctId,
   event,
@@ -48,7 +59,10 @@ export async function captureServerEvent({
 
   if (!client) return
 
-  const sessionId = await readBrowserSessionId()
+  const [sessionId, screen] = await Promise.all([
+    readBrowserSessionId(),
+    readRequestScreen(),
+  ])
 
   const send = () =>
     client
@@ -57,6 +71,7 @@ export async function captureServerEvent({
         event,
         properties: {
           ...(sessionId ? { $session_id: sessionId } : {}),
+          ...(screen ? { screen: screen.screen, area: screen.area } : {}),
           source: 'server',
           ...properties,
         },
