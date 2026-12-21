@@ -2,9 +2,14 @@
 
 import { useState, useTransition } from 'react'
 import Image from 'next/image'
-import { renderMessage } from '../../../lib/engage/candidates'
+import { renderMessage, targetKind } from '../../../lib/engage/candidates'
 import { REWARD_PUSH_KEYS } from '../../../lib/engage/guide-reward-rules'
-import { POPUP_IMAGE_LIBRARY, popupImageOf } from '../../../lib/engage/popup-images'
+import {
+  encodeImageChoice,
+  parseImageChoice,
+  POPUP_IMAGE_LIBRARY,
+  storedImageChoice,
+} from '../../../lib/engage/popup-images'
 import {
   LIFECYCLE_LABELS,
   LIFECYCLE_STATES,
@@ -35,7 +40,7 @@ function draftOf(message: EngagementMessage): Draft {
     cta_path: message.cta_path,
     priority: message.priority,
     lifecycle_states: message.lifecycle_states,
-    image_path: popupImageOf(message),
+    image_path: storedImageChoice(message),
   }
 }
 
@@ -58,6 +63,10 @@ export default function MessageCard({
   const [draft, setDraft] = useState<Draft>(() => draftOf(message))
   const [pending, startTransition] = useTransition()
   const [note, setNote] = useState<string | null>(null)
+  const imageChoice = parseImageChoice(draft.image_path)
+  function setImage(change: Partial<typeof imageChoice>) {
+    setDraft({ ...draft, image_path: encodeImageChoice({ ...imageChoice, ...change }) })
+  }
 
   const shown = editing ? { ...message, ...draft } : message
   const rendered = renderMessage(shown, 'sample', sample, true)
@@ -87,7 +96,7 @@ export default function MessageCard({
     if (message.status === 'live' && !window.confirm('This message is live. Save the new copy for everyone?')) return
     startTransition(async () => {
       const { image_path, ...rest } = draft
-      const changedImage = message.surface === 'popup' && image_path !== popupImageOf(message)
+      const changedImage = message.surface === 'popup' && image_path !== storedImageChoice(message)
       const result = await updateEngagementMessage(message.key, changedImage ? { ...rest, image_path } : rest)
       if (result.ok) {
         setEditing(false)
@@ -189,13 +198,33 @@ export default function MessageCard({
                   {message.surface === 'popup' ? (
                     <div className="text-xs font-bold text-white/60">
                       Image
+                      {targetKind(message) === 'unit' ? (
+                        <label className="mt-1 flex items-start gap-2 rounded-lg border border-white/15 p-2 font-normal text-white/75">
+                          <input
+                            type="checkbox"
+                            className="mt-0.5"
+                            checked={imageChoice.useUnitPhoto}
+                            onChange={(event) => setImage({ useUnitPhoto: event.target.checked })}
+                          />
+                          <span>
+                            <span className="font-bold text-white">Unit&apos;s featured photo</span>
+                            <span className="block text-white/55">
+                              When the unit has a photo it shows here. Without one, the pick below shows. The mock
+                              uses the pick; Preview in app shows your own unit.
+                            </span>
+                          </span>
+                        </label>
+                      ) : null}
+                      {imageChoice.useUnitPhoto ? (
+                        <div className="mt-1.5 font-normal text-white/55">If the unit has no photo:</div>
+                      ) : null}
                       <div className="mt-1 grid grid-cols-3 gap-1.5">
                         <button
                           type="button"
-                          onClick={() => setDraft({ ...draft, image_path: null })}
-                          aria-pressed={draft.image_path === null}
+                          onClick={() => setImage({ fallback: null })}
+                          aria-pressed={imageChoice.fallback === null}
                           className={`flex aspect-[4/3] items-center justify-center rounded-lg border text-[0.7rem] ${
-                            draft.image_path === null
+                            imageChoice.fallback === null
                               ? 'border-cyan-300 bg-cyan-300/20 text-cyan-50'
                               : 'border-white/15 text-white/50'
                           }`}
@@ -203,7 +232,7 @@ export default function MessageCard({
                           No image
                         </button>
                         {POPUP_IMAGE_LIBRARY.map((image) => {
-                          const on = draft.image_path === image.src
+                          const on = imageChoice.fallback === image.src
                           return (
                             <button
                               key={image.src}
@@ -211,7 +240,7 @@ export default function MessageCard({
                               title={image.label}
                               aria-label={image.label}
                               aria-pressed={on}
-                              onClick={() => setDraft({ ...draft, image_path: image.src })}
+                              onClick={() => setImage({ fallback: image.src })}
                               className={`relative aspect-[4/3] overflow-hidden rounded-lg border-2 ${
                                 on ? 'border-cyan-300' : 'border-transparent opacity-70 hover:opacity-100'
                               }`}

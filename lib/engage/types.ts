@@ -103,6 +103,8 @@ export type MessageContext = {
   unitName?: string | null
   /** How many units the user has, for {unit_count}. */
   unitCount?: number | null
+  /** The unit's featured photo, for popups set to show it. */
+  unitPhoto?: string | null
   recipeId?: string | null
   guideName?: string | null
 }

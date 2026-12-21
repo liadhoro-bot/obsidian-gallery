@@ -6,7 +6,7 @@ import { createServiceRoleClient } from '../../../utils/supabase/service-role'
 import { isCurrentUserAdmin } from '../../../lib/admin'
 import { isPushConfigured } from '../../../lib/push/send'
 import { planPushes, sendPushPreviewToSelf } from '../../../lib/engage/push-dispatch'
-import { isLibraryImage } from '../../../lib/engage/popup-images'
+import { isValidImageChoice } from '../../../lib/engage/popup-images'
 import type { LifecycleState, MessageStatus } from '../../../lib/engage/types'
 
 async function requireAdmin() {
@@ -63,7 +63,7 @@ export async function updateEngagementMessage(
     cta_path: string
     priority: number
     lifecycle_states: LifecycleState[]
-    /** Popups only: a library photo, or null for none. Omitted = unchanged. */
+    /** Popups only: a library photo, null for none, or "unit:" + either. Omitted = unchanged. */
     image_path?: string | null
   }
 ) {
@@ -86,7 +86,7 @@ export async function updateEngagementMessage(
   if (!(priority >= 1 && priority <= 7)) return { ok: false as const, error: 'Priority is 1 to 7.' }
   if (states.length === 0) return { ok: false as const, error: 'Pick at least one lifecycle state.' }
   const imagePath = fields.image_path
-  if (imagePath != null && !isLibraryImage(imagePath)) return { ok: false as const, error: 'Unknown image.' }
+  if (imagePath != null && !isValidImageChoice(imagePath)) return { ok: false as const, error: 'Unknown image.' }
 
   const { data, error } = await createServiceRoleClient()
     .from('engagement_messages')

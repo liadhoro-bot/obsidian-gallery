@@ -206,7 +206,7 @@ export function renderMessage(
     ctaPath: /\/(units|recipes)\/(\?|$)|unit=(&|$)/.test(ctaPath) ? '/dashboard' : ctaPath,
     targetId,
     isPreview,
-    image: popupImageOf(message),
+    image: popupImageOf(message, context.unitPhoto),
     secondary: secondaryAction(message, context),
   }
 }

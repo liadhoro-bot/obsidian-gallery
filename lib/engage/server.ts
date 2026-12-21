@@ -1,7 +1,9 @@
 import 'server-only'
 
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { getSupabaseImageUrl } from '../../utils/images/supabase-image'
 import { targetKind } from './candidates'
+import { usesUnitPhoto } from './popup-images'
 import {
   MESSAGE_COLUMNS,
   type EngagementMessage,
@@ -39,6 +41,22 @@ export async function resolveContext(
       .select('id', { count: 'exact', head: true })
       .eq('user_id', unit.user_id)
     context.unitCount = count ?? null
+  }
+  if (usesUnitPhoto(message)) {
+    // Same pick as the unit page: the featured photo, else the first in gallery order.
+    const { data: photo } = await supabase
+      .from('image_assets')
+      .select('image_url')
+      .eq('entity_type', 'unit')
+      .eq('entity_id', targetId)
+      .not('image_url', 'is', null)
+      .order('is_featured', { ascending: false })
+      .order('sort_order', { ascending: true, nullsFirst: false })
+      .order('created_at', { ascending: true })
+      .limit(1)
+      .maybeSingle()
+    const url = (photo as { image_url?: string | null } | null)?.image_url
+    context.unitPhoto = getSupabaseImageUrl(url, { width: 920, height: 520, resize: 'cover', quality: 76 }) ?? null
   }
   return context
 }
