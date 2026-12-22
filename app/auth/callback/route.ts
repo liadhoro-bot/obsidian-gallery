@@ -1,4 +1,4 @@
-import type { EmailOtpType } from '@supabase/supabase-js'
+import type { EmailOtpType, User } from '@supabase/supabase-js'
 import { NextResponse, type NextRequest } from 'next/server'
 import {
   ensureV3PreviewPath,
@@ -9,6 +9,8 @@ import {
   getDashboardOnboardingRequirement,
   getOnboardingRedirectPath,
 } from '../../../lib/onboarding/dashboard-entry-guard'
+import { isFirstSignIn } from '../../../utils/analytics/first-sign-in'
+import { captureServerEvent } from '../../../utils/analytics/server'
 import { createClient } from '../../../utils/supabase/server'
 
 const emailOtpTypes = new Set<EmailOtpType>([
@@ -158,6 +160,19 @@ function getLoginErrorUrl(requestUrl: URL, reason: string | null, next: string) 
   return loginUrl
 }
 
+async function captureSignIn(user: User) {
+  await captureServerEvent({
+    distinctId: user.id,
+    event: isFirstSignIn(user) ? 'signed_up' : 'signed_in',
+    // The referrer here is Google or a mail client, not a screen of ours.
+    properties: {
+      screen: 'Login',
+      area: 'Auth',
+      provider: user.app_metadata?.provider ?? null,
+    },
+  })
+}
+
 export async function GET(request: NextRequest) {
   const requestUrl = request.nextUrl.clone()
   const requestedNext = safeNextPath(requestUrl.searchParams.get('next'))
@@ -202,6 +217,8 @@ export async function GET(request: NextRequest) {
       getLoginErrorUrl(requestUrl, getSafeReason(result.error.message), next)
     )
   }
+
+  if (result.data.user) await captureSignIn(result.data.user)
 
   if (isDashboardDestination(next)) {
     const {

@@ -78,6 +78,20 @@ function eventPayload(
   }
 }
 
+const SEEN_STORAGE_KEY = 'og_ra_seen'
+
+/** True when this was already reported in this tab; remembers it otherwise. */
+function seenThisVisit(key: string) {
+  try {
+    const seen: string[] = JSON.parse(window.sessionStorage.getItem(SEEN_STORAGE_KEY) ?? '[]')
+    if (seen.includes(key)) return true
+    window.sessionStorage.setItem(SEEN_STORAGE_KEY, JSON.stringify([...seen, key]))
+  } catch {
+    // No storage: report it again rather than not at all.
+  }
+  return false
+}
+
 function sendFeedback(
   recommendation: RecommendedActionDTO,
   type: FeedbackType,
@@ -93,6 +107,10 @@ function sendFeedback(
     body: JSON.stringify(payload),
     keepalive: true,
   }).catch(() => undefined)
+
+  // The endpoint above needs every impression; PostHog only needs to know the
+  // user saw it this visit.
+  if (type === 'impression' && seenThisVisit(recommendation.recommendationKey)) return
 
   void capturePostHog(`ra_${type}`, {
     recommendation_key: recommendation.recommendationKey,
@@ -227,7 +245,7 @@ export default function RecommendedActionCard(props: RecommendedActionCardProps)
   }, [current, href, visitId])
 
   useEffect(() => {
-    if (props.status === 'ok' && recommendations.length === 0) {
+    if (props.status === 'ok' && recommendations.length === 0 && !seenThisVisit('none')) {
       void capturePostHog('ra_no_candidate', { correlation_id: visitId })
     }
   }, [props.status, recommendations.length, visitId])

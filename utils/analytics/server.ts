@@ -1,6 +1,7 @@
 import { PostHog } from 'posthog-node'
 import { after } from 'next/server'
 import { cookies, headers } from 'next/headers'
+import { labelEvent } from './labels'
 import { getScreenInfoFromUrl, type ScreenInfo } from './screens'
 import { POSTHOG_SESSION_COOKIE } from './session-cookie'
 
@@ -64,17 +65,19 @@ export async function captureServerEvent({
     readRequestScreen(),
   ])
 
+  const labelled = labelEvent(event, {
+    ...(sessionId ? { $session_id: sessionId } : {}),
+    ...(screen ? { screen: screen.screen, area: screen.area } : {}),
+    source: 'server',
+    ...properties,
+  })
+
   const send = () =>
     client
       .captureImmediate({
         distinctId,
-        event,
-        properties: {
-          ...(sessionId ? { $session_id: sessionId } : {}),
-          ...(screen ? { screen: screen.screen, area: screen.area } : {}),
-          source: 'server',
-          ...properties,
-        },
+        event: labelled.event,
+        properties: labelled.properties,
       })
       .catch((error: unknown) => {
         console.error('[analytics] PostHog capture failed', event, error)

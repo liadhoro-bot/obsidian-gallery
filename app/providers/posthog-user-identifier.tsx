@@ -5,6 +5,7 @@ import {
   getPostHogClient,
   identifyPostHog,
   resetPostHog,
+  setPostHogPlan,
 } from '../../utils/analytics/client'
 
 const INTERNAL_EMAILS = [
@@ -15,6 +16,22 @@ function getIsInternalUser(email: string | undefined) {
   if (!email) return false
 
   return INTERNAL_EMAILS.includes(email.toLowerCase())
+}
+
+const PLAN_CHECKED_KEY = 'og_ph_plan_checked'
+
+// Free or Premium, looked up once per tab and signed-in user.
+async function registerPlan(userId: string) {
+  try {
+    if (window.sessionStorage.getItem(PLAN_CHECKED_KEY) === userId) return
+    const response = await fetch('/api/subscription/status', { cache: 'no-store' })
+    if (!response.ok) return
+    const status = (await response.json()) as { isActive?: boolean }
+    await setPostHogPlan(status.isActive ? 'premium' : 'free')
+    window.sessionStorage.setItem(PLAN_CHECKED_KEY, userId)
+  } catch {
+    // Analytics only: try again on the next page load.
+  }
 }
 
 export default function PostHogUserIdentifier() {
@@ -44,6 +61,7 @@ export default function PostHogUserIdentifier() {
           email,
           is_internal: getIsInternalUser(email),
         })
+        void registerPlan(user.id)
       }
 
       const {
@@ -51,6 +69,7 @@ export default function PostHogUserIdentifier() {
       } = supabase.auth.onAuthStateChange((event, session) => {
         if (event === 'SIGNED_OUT') {
           resetPostHog()
+          window.sessionStorage.removeItem(PLAN_CHECKED_KEY)
           return
         }
 

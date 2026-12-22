@@ -11,7 +11,7 @@ import FeatureGuideTour from '../components/feature-guide-tour'
 import { findVisibleFeatureGuideIndex } from '../components/feature-guide-navigation'
 import V3PerfIndicator from '../components/v3-perf-indicator'
 import styles from './guides-v3-silver.module.css'
-import { capturePostHog } from '../../utils/analytics/client'
+import { capturePostHog, trackSearch } from '../../utils/analytics/client'
 import { createDeckFromForge, createGuideFromDecks, upgradeDeckToGuide } from './actions'
 import { useRouter } from '@/app/components/navigation-feedback/navigation-provider'
 import { visibilityFromStatus } from './shared/guide-visibility'
@@ -820,6 +820,15 @@ export default function GuidesV3Preview({
   const [savedViewMode, setSavedViewMode] = useState<GuideViewMode>('card')
   const [libraryViewMode, setLibraryViewMode] = useState<GuideViewMode>('card')
   const [browseRestored, setBrowseRestored] = useState(false)
+  // Once typing has stopped, record what they looked for and on which tab.
+  const tabQuery = activeTab === 'library' ? query : activeTab === 'saved' ? savedQuery : guidesQuery
+  useEffect(() => {
+    const timer = window.setTimeout(
+      () => trackSearch('guide_searched', tabQuery, { tab: activeTab }),
+      1500
+    )
+    return () => window.clearTimeout(timer)
+  }, [activeTab, tabQuery])
   useEffect(() => {
     function restore() {
       const saved = window.history.state?.guidesBrowse

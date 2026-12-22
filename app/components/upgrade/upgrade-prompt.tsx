@@ -11,6 +11,7 @@ import {
   type PlanLimitHit,
 } from '@/lib/plan/limit-types'
 import { SALE, isSaleActive } from '@/lib/subscription/sale'
+import { capturePostHog } from '@/utils/analytics/client'
 import PremiumCheckoutForm from './premium-checkout-form'
 import styles from './premium-checkout.module.css'
 
@@ -32,6 +33,11 @@ function setState(next: PromptState) {
 /** checkout: skip the offer and open on the payment form (sale banner). */
 export function openUpgradePrompt(hit: PlanLimitHit | null = null, { checkout = false } = {}) {
   openCount += 1
+  void capturePostHog('upgrade_prompt_shown', {
+    limit_key: hit?.key ?? null,
+    limit: hit?.limit ?? null,
+    opened_at_checkout: checkout,
+  })
   setState({ open: true, hit, id: openCount, checkout })
 }
 

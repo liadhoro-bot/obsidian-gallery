@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { captureServerEvent } from '../../../../utils/analytics/server'
 import { createClient, getSessionUser } from '../../../../utils/supabase/server'
 import { cancelMonthlySubscription } from '../../../../lib/subscription/billing'
 
@@ -15,6 +16,10 @@ export async function POST() {
     if (!result.ok) {
       return NextResponse.json({ error: result.error }, { status: result.status })
     }
+    await captureServerEvent({
+      distinctId: user.id,
+      event: 'subscription_cancelled',
+    })
     return NextResponse.json({ accessUntil: result.accessUntil })
   } catch (error) {
     console.error('[subscription/cancel] failed', error)

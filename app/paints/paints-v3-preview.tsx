@@ -10,7 +10,7 @@ import { getStoresForPaint, storeHref } from '../community/stores-data'
 import { TrackedLink } from '../community/tracked-link'
 import { findVisibleFeatureGuideIndex } from '../components/feature-guide-navigation'
 import V3PerfIndicator from '../components/v3-perf-indicator'
-import { capturePostHog } from '../../utils/analytics/client'
+import { capturePostHog, trackSearch } from '../../utils/analytics/client'
 import styles from './paints-v3-silver.module.css'
 import type { FeatureGuideEntry } from '../components/feature-guide-types'
 import type { PaintsV3Payload } from './paints-v3-data'
@@ -1081,6 +1081,16 @@ export default function PaintsV3Preview({
     sortMode,
   ])
 
+  // Once typing has stopped, with what the search actually found.
+  const searchResultCount = filteredPaints.length
+  useEffect(() => {
+    const timer = window.setTimeout(
+      () => trackSearch('paint_searched', query, { result_count: searchResultCount }),
+      1500
+    )
+    return () => window.clearTimeout(timer)
+  }, [query, searchResultCount])
+
   const visiblePaints = filteredPaints.slice(0, visibleCount)
   const remainingCount = filteredPaints.length - visiblePaints.length
   const visiblePaintKey = visiblePaints.map((paint) => paint.id).join(',')
@@ -1201,11 +1211,21 @@ export default function PaintsV3Preview({
   function selectGridPaint(paint: PaintRecord) {
     openPaintSheet(paint.id)
     const match = equivalentsView?.matches[paint.id]
-    if (!equivalentsView || !match || paint.id === selectedPaintId) return
+    if (paint.id === selectedPaintId) return
+    if (!equivalentsView || !match) {
+      void capturePostHog('paint_detail_opened', {
+        paint_id: paint.id,
+        paint_name: paint.name,
+        brand: paint.brand,
+        owned: paint.owned,
+      })
+      return
+    }
     void capturePostHog('paint_equivalent_selected', {
       source_paint_id: equivalentsView.source.id,
       source_brand: equivalentsView.source.brand,
       paint_id: paint.id,
+      paint_name: paint.name,
       paint_brand: paint.brand,
       group: match.group,
       tier: match.tier,

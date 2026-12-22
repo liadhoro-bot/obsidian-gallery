@@ -3,6 +3,8 @@
 import type { EmailOtpType } from '@supabase/supabase-js'
 import { useEffect, useMemo, useState } from 'react'
 import { isV3PreviewValue } from '../../../lib/v3-preview'
+import { capturePostHog } from '../../../utils/analytics/client'
+import { isFirstSignIn } from '../../../utils/analytics/first-sign-in'
 import styles from '../../auth-flow-silver.module.css'
 
 const emailOtpTypes = new Set<EmailOtpType>([
@@ -122,6 +124,18 @@ export default function AuthConfirmClient() {
       }
 
       setStatus('Taking you in...')
+      const signedInUser = result.data.user
+      if (signedInUser) {
+        // Bounded: analytics must never hold up signing in.
+        await Promise.race([
+          capturePostHog(
+            isFirstSignIn(signedInUser) ? 'signed_up' : 'signed_in',
+            { provider: signedInUser.app_metadata?.provider ?? null },
+            { leavingPage: true }
+          ).catch(() => undefined),
+          new Promise((resolve) => setTimeout(resolve, 1000)),
+        ])
+      }
       window.location.replace(next)
     }
 

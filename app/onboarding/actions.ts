@@ -850,24 +850,12 @@ export async function acceptTermsAction({
     })
   }
 
-  try {
+  // The step-by-step diagnostics go to the log below, not to analytics.
+  if (persistedAcceptance) {
     await captureServerEvent({
       distinctId: user.id,
-      event: 'terms_acceptance_diagnostic',
-      properties: {
-        diagnostic_id: diagnosticId,
-        persisted_acceptance: persistedAcceptance,
-        product_updates_approved: productUpdatesApproved,
-        diagnostics,
-      },
-    })
-  } catch (analyticsError) {
-    recordDiagnostic('analytics.capture', {
-      ok: false,
-      message:
-        analyticsError instanceof Error
-          ? analyticsError.message
-          : String(analyticsError),
+      event: 'terms_accepted',
+      properties: { product_updates_approved: productUpdatesApproved },
     })
   }
 

@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server'
-import { captureServerEvent } from '../../../../utils/analytics/server'
 import { createClient } from '../../../../utils/supabase/server'
 
 type TermsDiagnosticPayload = {
@@ -30,28 +29,6 @@ export async function POST(request: Request) {
     details: payload.details ?? null,
     userId: user?.id ?? null,
   })
-
-  if (user) {
-    try {
-      await captureServerEvent({
-        distinctId: user.id,
-        event: 'terms_acceptance_client_diagnostic',
-        properties: {
-          diagnostic_id: diagnosticId,
-          client_event: payload.event ?? 'unknown',
-          message: payload.message ?? null,
-          details: payload.details ?? null,
-        },
-      })
-    } catch (analyticsError) {
-      console.error(
-        '[terms-acceptance-client]',
-        diagnosticId,
-        'analytics.capture',
-        analyticsError
-      )
-    }
-  }
 
   return NextResponse.json({ ok: true, diagnosticId })
 }

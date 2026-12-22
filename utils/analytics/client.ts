@@ -1,4 +1,5 @@
 import type { CaptureResult } from 'posthog-js'
+import { labelEvent } from './labels'
 import { getScreenInfoFromUrl } from './screens'
 import { POSTHOG_SESSION_COOKIE } from './session-cookie'
 
@@ -23,21 +24,51 @@ function writeSessionCookie(sessionId: string) {
 // --- Screen names on every event -------------------------------------------
 
 // Adds `screen` and `area` (e.g. "Unit detail" / "Units") to every event, so
-// the activity feed and filters read in app terms instead of raw URLs.
-function addScreenInfo(event: CaptureResult | null) {
+// the activity feed and filters read in app terms instead of raw URLs, then
+// swaps the event key for its plain-English label.
+function describeEvent(event: CaptureResult | null) {
   if (!event) return event
 
-  const properties = event.properties ?? {}
-  if (properties.screen) return event
-
-  const info = getScreenInfoFromUrl(
-    (properties.$current_url as string | undefined) ??
-      (typeof window !== 'undefined' ? window.location.href : null)
-  )
-  if (info) {
-    event.properties = { ...properties, screen: info.screen, area: info.area }
+  let properties = event.properties ?? {}
+  if (!properties.screen) {
+    const info = getScreenInfoFromUrl(
+      (properties.$current_url as string | undefined) ??
+        (typeof window !== 'undefined' ? window.location.href : null)
+    )
+    if (info) properties = { ...properties, screen: info.screen, area: info.area }
   }
+
+  const labelled = labelEvent(event.event, properties)
+  event.event = labelled.event as CaptureResult['event']
+  event.properties = labelled.properties
   return event
+}
+
+let previousScreen: string | null = null
+
+// PostHog calls every page "Pageview". Its web reports need that event, so it
+// stays, and each one is followed by a readable twin: "Viewed Unit detail".
+function captureScreenView(posthog: PostHogClient, pageview: CaptureResult | undefined) {
+  if (pageview?.event !== '$pageview') return
+
+  const { screen, area, $current_url: url } = pageview.properties
+  if (!screen) return
+
+  const tab = typeof url === 'string' && URL.canParse(url)
+    ? new URL(url).searchParams.get('tab')
+    : null
+  const properties = {
+    screen,
+    area,
+    // Pinned: by the time this runs the address bar may have moved on.
+    $current_url: url,
+    ...(tab ? { tab } : {}),
+    ...(previousScreen ? { from_screen: previousScreen } : {}),
+  }
+  previousScreen = String(screen)
+
+  // After the pageview itself has been queued.
+  queueMicrotask(() => posthog.capture('screen_viewed', properties))
 }
 
 // --- Visit start and end ---------------------------------------------------
@@ -179,7 +210,7 @@ function handleVisibilityChange(posthog: PostHogClient) {
       'app_backgrounded',
       { visible_seconds: Math.round((now - lastVisibleAt) / 1000) },
       // The page may be closed right after this; beacons survive that.
-      { transport: 'sendBeacon' }
+      { transport: 'sendBeacon', send_instantly: true }
     )
     return
   }
@@ -221,11 +252,15 @@ export function getPostHogClient() {
         disable_surveys: true,
         disable_surveys_automatic_display: true,
         rageclick: false,
-        before_send: addScreenInfo,
+        before_send: describeEvent,
       })
 
       // Sent with every event from this device.
       loadedPosthog.register({ surface: getSurface() })
+
+      loadedPosthog.on('eventCaptured', (event: CaptureResult | undefined) => {
+        captureScreenView(loadedPosthog, event)
+      })
 
       loadedPosthog.onSessionId((sessionId) => {
         handleSessionId(loadedPosthog, sessionId)
@@ -247,10 +282,40 @@ export function getPostHogClient() {
 
 export async function capturePostHog(
   event: string,
-  properties?: Record<string, unknown>
+  properties?: Record<string, unknown>,
+  /** leavingPage: the page is about to reload or navigate away. */
+  { leavingPage = false }: { leavingPage?: boolean } = {}
 ) {
   const posthog = await getPostHogClient()
-  posthog?.capture(event, properties)
+  posthog?.capture(
+    event,
+    properties,
+    leavingPage ? { transport: 'sendBeacon', send_instantly: true } : undefined
+  )
+}
+
+/** Puts free/premium on every event from this device. */
+export async function setPostHogPlan(plan: 'free' | 'premium') {
+  const posthog = await getPostHogClient()
+  posthog?.register({ plan })
+}
+
+const trackedSearches = new Set<string>()
+
+/**
+ * Records a finished search once per page load. The set also absorbs the
+ * searches that lists restore when the user navigates back to them.
+ */
+export function trackSearch(
+  event: 'paint_searched' | 'guide_searched',
+  query: string,
+  properties?: Record<string, unknown>
+) {
+  const searchQuery = query.trim().toLowerCase().slice(0, 60)
+  const key = `${event}|${searchQuery}`
+  if (searchQuery.length < 2 || trackedSearches.has(key)) return
+  trackedSearches.add(key)
+  void capturePostHog(event, { ...properties, search_query: searchQuery })
 }
 
 export async function identifyPostHog(

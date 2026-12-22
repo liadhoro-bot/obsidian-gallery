@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { PREMIUM_PRICE_ILS } from '@/lib/plan/limit-types'
 import { SALE, isSaleActive } from '@/lib/subscription/sale'
 import { LIFETIME_PRICE_ILS } from '@/lib/subscription/plans'
+import { capturePostHog } from '@/utils/analytics/client'
 import styles from './premium-checkout.module.css'
 
 // Must match the string posted from app/payment-success/page.tsx.
@@ -80,6 +81,7 @@ export default function PremiumCheckoutForm({
   const [message, setMessage] = useState('')
 
   const popupRef = useRef<Window | null>(null)
+  const paidRef = useRef(false)
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -91,6 +93,15 @@ export default function PremiumCheckoutForm({
   }, [])
 
   const finishAsPaid = useCallback(() => {
+    // The popup message and the polling can both report the same payment.
+    if (!paidRef.current) {
+      paidRef.current = true
+      void capturePostHog(
+        'payment_completed',
+        { checkout_plan: plan, is_gift: Boolean(giftTo) },
+        { leavingPage: true }
+      )
+    }
     stopPolling()
     popupRef.current?.close()
     if (onPaid) {
@@ -100,7 +111,7 @@ export default function PremiumCheckoutForm({
       return
     }
     window.location.reload()
-  }, [onPaid, stopPolling])
+  }, [giftTo, onPaid, plan, stopPolling])
 
   const startPolling = useCallback(() => {
     setStatus('waiting')
@@ -189,6 +200,11 @@ export default function PremiumCheckoutForm({
     if (!response.ok || !payload?.paymentUrl) {
       setStatus('error')
       setMessage(payload?.error ?? 'Could not start the payment. Try again.')
+      void capturePostHog('checkout_failed', {
+        checkout_plan: plan,
+        reason: 'request_rejected',
+        http_status: response.status,
+      })
       return
     }
 
@@ -201,10 +217,13 @@ export default function PremiumCheckoutForm({
     if (!popup) {
       setStatus('error')
       setMessage('Your browser blocked the payment popup. Allow popups for this site and try again.')
+      void capturePostHog('checkout_failed', { checkout_plan: plan, reason: 'popup_blocked' })
       return
     }
 
     popupRef.current = popup
+    paidRef.current = false
+    void capturePostHog('checkout_started', { checkout_plan: plan, is_gift: Boolean(giftTo) })
     startPolling()
   }
 

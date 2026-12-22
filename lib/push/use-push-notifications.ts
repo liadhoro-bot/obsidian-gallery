@@ -9,6 +9,7 @@ import {
   sendTestPush,
 } from '../../app/settings/push-actions'
 import { recordNotificationEvent } from '../../app/engage/actions'
+import { capturePostHog } from '../../utils/analytics/client'
 
 export type PushStatus =
   | 'loading'
@@ -214,6 +215,13 @@ function track(
   source: string,
   permission?: Parameters<typeof recordNotificationEvent>[2]
 ) {
+  // Onboarding records its own answer to the notifications question.
+  if (eventType === 'permission_granted' && source !== 'onboarding') {
+    void capturePostHog('notifications_enabled', { asked_from: source })
+  }
+  if (eventType === 'subscription_removed') {
+    void capturePostHog('notifications_disabled', { asked_from: source })
+  }
   // Never let tracking break enabling notifications.
   void recordNotificationEvent(eventType, source, permission).catch(() => {})
 }
