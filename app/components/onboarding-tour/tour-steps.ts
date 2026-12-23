@@ -5,9 +5,10 @@
 // `emptyWhen` detects the blank state and the step swaps to its `empty` copy,
 // optionally highlighting a different element (usually the + button).
 
-// Paste the walkthrough video link here. The welcome and finish cards show a
-// "Watch the video walkthrough" button only once it is set.
-export const ONBOARDING_VIDEO_URL = ''
+// The walkthrough video offered on every card that has a `videoHint` (welcome
+// and finish). Clear the URL to hide it. Update the label's length with it.
+export const ONBOARDING_VIDEO_URL: string = 'https://youtu.be/_UH060X2o5Y'
+export const ONBOARDING_VIDEO_LABEL = 'Watch the video tour (16 min)'
 
 export type TourPlacement = 'top' | 'bottom' | 'bottom-end' | 'left' | 'right'
 
@@ -33,6 +34,8 @@ export type TourStep = {
   /** CSS selector that, when present on the page, means the user has nothing here yet. */
   emptyWhen?: string
   empty?: TourCopy
+  /** Line above the video button. Only cards with one offer the video. */
+  videoHint?: string
 }
 
 export const onboardingTourSteps: TourStep[] = [
@@ -42,6 +45,7 @@ export const onboardingTourSteps: TourStep[] = [
     section: 'Welcome',
     title: "Welcome to The Obsidian Gallery",
     body: "This is your hobby central, the miniature eco-system digitized. A home for your miniatures, your paints, your recipes and the wider hobby scene.\n\nI'll walk you through the app and its main features. It only takes about two minutes, and you can come back to it any time from the \"?\" button at the top of every page.",
+    videoHint: "Rather watch than read? The video tour covers the app too.",
   },
 
   // Dashboard
@@ -255,5 +259,6 @@ export const onboardingTourSteps: TourStep[] = [
     section: 'All set',
     title: "You're all set. Enjoy the app!",
     body: "That's it for the overview. Plenty more great features hiding between the cards and buttons - don't be afraid to explore them! For now, the best first step is adding the project on your table right now. Happy painting, and stay creative!",
+    videoHint: "Want to see it all in action? Watch the full video tour.",
   },
 ]

@@ -18,6 +18,7 @@ import {
   type StartOnboardingTourDetail,
 } from './tour-events'
 import {
+  ONBOARDING_VIDEO_LABEL,
   ONBOARDING_VIDEO_URL,
   onboardingTourSteps,
   type TourCopy,
@@ -223,9 +224,10 @@ function Paragraphs({ text }: { text: string }) {
   )
 }
 
-function VideoButton() {
+function VideoButton({ hint }: { hint: string }) {
   return (
     <div className={styles.videoRow}>
+      <p className={guideStyles.copy}>{hint}</p>
       <a
         href={ONBOARDING_VIDEO_URL}
         target="_blank"
@@ -236,7 +238,7 @@ function VideoButton() {
           <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeWidth="1.6" />
           <path d="M10 8.5v7l5.5-3.5z" fill="currentColor" />
         </svg>
-        Watch the video walkthrough
+        {ONBOARDING_VIDEO_LABEL}
       </a>
     </div>
   )
@@ -472,8 +474,8 @@ export default function OnboardingTour() {
 
             <div className={`${guideStyles.panelBody} ${styles.body}`}>
               <Paragraphs text={copy.body} />
-              {step.kind === 'modal' && ONBOARDING_VIDEO_URL ? (
-                <VideoButton />
+              {step.videoHint && ONBOARDING_VIDEO_URL ? (
+                <VideoButton hint={step.videoHint} />
               ) : null}
             </div>
 
