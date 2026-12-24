@@ -6,9 +6,9 @@
 // optionally highlighting a different element (usually the + button).
 
 // The walkthrough video offered on every card that has a `videoHint` (welcome
-// and finish). Clear the URL to hide it. Update the label's length with it.
+// and finish). Clear the URL to hide it.
 export const ONBOARDING_VIDEO_URL: string = 'https://youtu.be/_UH060X2o5Y'
-export const ONBOARDING_VIDEO_LABEL = 'Watch the video tour (16 min)'
+export const ONBOARDING_VIDEO_LABEL = 'Watch the video tour'
 
 export type TourPlacement = 'top' | 'bottom' | 'bottom-end' | 'left' | 'right'
 
@@ -45,7 +45,7 @@ export const onboardingTourSteps: TourStep[] = [
     section: 'Welcome',
     title: "Welcome to The Obsidian Gallery",
     body: "This is your hobby central, the miniature eco-system digitized. A home for your miniatures, your paints, your recipes and the wider hobby scene.\n\nI'll walk you through the app and its main features. It only takes about two minutes, and you can come back to it any time from the \"?\" button at the top of every page.",
-    videoHint: "Rather watch than read? The video tour covers the app too.",
+    videoHint: "Rather watch than read? The video tour covers the app end-to-end",
   },
 
   // Dashboard
