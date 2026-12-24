@@ -621,6 +621,8 @@ function getBrandCode(brand: string) {
 type PaintsV3PreviewProps = {
   featureGuides?: FeatureGuideEntry[]
   initialPayload?: PaintsV3Payload
+  /** Opens the library sorted by closeness to this colour (from Match paint). */
+  initialMatchColor?: string
 }
 
 type DeferredPaintLibraryPayload = Pick<
@@ -643,6 +645,7 @@ function PaintShowingCount({ count }: { count: number }) {
 export default function PaintsV3Preview({
   featureGuides = [],
   initialPayload,
+  initialMatchColor,
 }: PaintsV3PreviewProps) {
   const [activeTab, setActiveTab] = useState<'owned' | 'library'>('library')
   const [query, setQuery] = useState('')
@@ -686,7 +689,7 @@ export default function PaintsV3Preview({
   const [lineFilter, setLineFilter] = useState('all')
   const [ownershipFilter, setOwnershipFilter] = useState('all')
   const [colorGroupFilter, setColorGroupFilter] = useState('all')
-  const [matchColor, setMatchColor] = useState('')
+  const [matchColor, setMatchColor] = useState(initialMatchColor ?? '')
   const [visibleCount, setVisibleCount] = useState(pageSize)
   const [paintStateOverrides, setPaintStateOverrides] = useState<
     Record<string, PaintOwnershipState>

@@ -18,12 +18,26 @@ export type LinkKind = 'video' | 'post' | 'link'
 export type BitzTargetType = 'unit' | 'project'
 export type BitzTarget = { type: BitzTargetType; id: string }
 
+// Details a card can show under its name; null means the default set.
+export type DisplayField = 'creator' | 'source' | 'date'
+export const displayFieldValues: DisplayField[] = ['creator', 'source', 'date']
+export const defaultLinkFields: DisplayField[] = ['source', 'date']
+export const defaultPictureFields: DisplayField[] = ['date']
+
+export function cleanDisplayFields(value: unknown): DisplayField[] | null {
+  if (!Array.isArray(value)) return null
+  return displayFieldValues.filter((field) => value.includes(field))
+}
+
 export type BitzPicture = {
   kind: 'picture'
   id: string
   createdAt: string
   imageUrl: string
+  // The full-size picture, for the in-app viewer.
+  fullUrl: string
   caption: string | null
+  displayFields: DisplayField[] | null
 }
 
 export type BitzNote = {
@@ -52,6 +66,7 @@ export type EntityLink = {
   authorName: string | null
   thumbnailUrl: string | null
   note: string | null
+  displayFields: DisplayField[] | null
 }
 
 export type BitzItem = BitzPicture | BitzNote | BitzPaintList | EntityLink
@@ -62,7 +77,7 @@ export type MoveTargets = {
 }
 
 export const entityLinkColumns =
-  'id, url, provider, kind, title, author_name, thumbnail_url, note, created_at'
+  'id, url, provider, kind, title, author_name, thumbnail_url, note, display_fields, created_at'
 
 export type EntityLinkRow = {
   id: string
@@ -73,6 +88,7 @@ export type EntityLinkRow = {
   author_name: string | null
   thumbnail_url: string | null
   note: string | null
+  display_fields?: string[] | null
   created_at: string
 }
 
@@ -88,6 +104,7 @@ export function toEntityLink(row: EntityLinkRow): EntityLink {
     authorName: row.author_name,
     thumbnailUrl: row.thumbnail_url,
     note: row.note,
+    displayFields: cleanDisplayFields(row.display_fields),
   }
 }
 

@@ -15,6 +15,6 @@ export default async function BitzBoxPage({ searchParams }: { searchParams: Prom
   if (!user) redirect(`/login?next=${encodeURIComponent('/bitz-box')}`)
 
   const items = await getBitzBoxItems(supabase, user.id)
-  const sharedKind = shared === 'link' || shared === 'note' ? shared : null
+  const sharedKind = shared === 'link' || shared === 'note' || shared === 'failed' ? shared : null
   return <BitzBoxView items={items} shared={sharedKind ? { kind: sharedKind, again: again === '1' } : null} />
 }

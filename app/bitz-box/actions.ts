@@ -7,7 +7,7 @@ import { getSafeImageExtension, validateGalleryImageFile } from '../../utils/ima
 import { withoutImagesUsedByGuides } from '../../utils/images/guide-image-references'
 import { detectLinkKind, detectProvider, getLinkPreview, isInstagramVideo, normalizeLinkUrl, resolveVideoUrl, type LinkPreview } from './link-preview'
 import { getMoveTargets } from './bitz-data'
-import { isProgressImage, type BitzKind, type BitzPaint, type BitzTarget, type MoveTargets } from './bitz-types'
+import { cleanDisplayFields, isProgressImage, type BitzKind, type BitzPaint, type BitzTarget, type MoveTargets } from './bitz-types'
 import { ensureInlineGuideDeck } from '../guides/actions'
 import { deckCardPaintRows, deckCardStepFields, type CreateDeckCardInput } from '../guides/deck-card-rows'
 import { parseVideoLink } from '../../lib/video-links'
@@ -454,6 +454,54 @@ export async function updateBitzNote(id: string, text: string): Promise<ActionRe
       .maybeSingle()
     if (error) return { ok: false, error: error.message }
     if (!data) return { ok: false, error: 'Note not found.' }
+    revalidateAll()
+    return { ok: true, id }
+  } catch (error) {
+    return failure(error)
+  }
+}
+
+// Renames a saved link/video and picks which details its card shows.
+export async function updateBitzLink(
+  id: string,
+  input: { title: string; authorName: string; displayFields: string[] }
+): Promise<ActionResult> {
+  try {
+    const { supabase, user } = await requireUser()
+    const { data, error } = await supabase
+      .from('entity_links')
+      .update({
+        title: cleanText(input.title, 300),
+        author_name: cleanText(input.authorName, 200),
+        display_fields: cleanDisplayFields(input.displayFields) ?? [],
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', id)
+      .eq('user_id', user.id)
+      .select('id, entity_type, entity_id')
+      .maybeSingle()
+    if (error) return { ok: false, error: error.message }
+    if (!data) return { ok: false, error: 'Link not found.' }
+    revalidateAll({ type: data.entity_type as 'unit' | 'project' | 'bitz_box', id: data.entity_id as string })
+    return { ok: true, id }
+  } catch (error) {
+    return failure(error)
+  }
+}
+
+export async function updateBitzPicture(id: string, input: { caption: string; displayFields: string[] }): Promise<ActionResult> {
+  try {
+    const { supabase, user } = await requireUser()
+    const { data, error } = await supabase
+      .from('image_assets')
+      .update({ alt_text: cleanText(input.caption, 300), display_fields: cleanDisplayFields(input.displayFields) ?? [] })
+      .eq('id', id)
+      .eq('user_id', user.id)
+      .eq('entity_type', 'bitz_box')
+      .select('id')
+      .maybeSingle()
+    if (error) return { ok: false, error: error.message }
+    if (!data) return { ok: false, error: 'Picture not found.' }
     revalidateAll()
     return { ok: true, id }
   } catch (error) {

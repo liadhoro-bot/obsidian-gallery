@@ -1,0 +1,77 @@
+/* Match paint sheet: the picture to sample, then the picked colour. */
+
+.dialog {
+  max-width: 460px;
+}
+
+.frame {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--og-border-medium);
+  border-radius: var(--og-radius-s);
+  background: var(--og-walnut-950);
+  box-shadow: var(--og-shadow-pressed);
+}
+
+.frame[data-empty] {
+  display: grid;
+  height: min(46dvh, 420px);
+  place-items: center;
+}
+
+.canvas {
+  display: block;
+  width: 100%;
+  height: min(46dvh, 420px);
+  min-height: 240px;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.status {
+  margin: 0;
+  color: var(--og-paper-100);
+  font-size: var(--og-type-caption);
+}
+
+.sample {
+  display: grid;
+  grid-template-columns: 48px 1fr;
+  gap: var(--og-space-3);
+  align-items: center;
+  margin-top: var(--og-space-3);
+}
+
+.swatch {
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--og-border-medium);
+  border-radius: var(--og-radius-s);
+  background: repeating-linear-gradient(
+    45deg,
+    var(--og-paper-100) 0 6px,
+    var(--og-paper-50) 6px 12px
+  );
+  box-shadow: var(--og-shadow-pressed);
+}
+
+.sampleText {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sampleLabel {
+  color: var(--og-ink-650);
+  font-size: var(--og-type-caption);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.hex {
+  color: var(--og-ink-950);
+  font-family: var(--og-font-mono, ui-monospace, monospace);
+  font-size: var(--og-type-body);
+  font-weight: 700;
+}

@@ -10,6 +10,7 @@ import { paintsFeatureGuides } from '../components/feature-guide-presets'
 type PaintsPageProps = {
   searchParams?: Promise<{
     preview?: string
+    match?: string
   }>
 }
 
@@ -41,5 +42,8 @@ export default async function PaintsPage({ searchParams }: PaintsPageProps) {
   )
 
   perf.total()
-  return <PaintsV3Preview featureGuides={featureGuides} initialPayload={payload} />
+  // ?match=#RRGGBB opens the library sorted by closeness to that colour (from Match paint).
+  const matchColor = /^#?[0-9a-f]{6}$/i.test(params?.match ?? '') ? `#${params!.match!.replace('#', '').toLowerCase()}` : undefined
+
+  return <PaintsV3Preview featureGuides={featureGuides} initialPayload={payload} initialMatchColor={matchColor} />
 }

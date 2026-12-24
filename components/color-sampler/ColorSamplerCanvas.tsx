@@ -28,6 +28,9 @@ type Props = {
   sampleRadius?: number
   onSampleChange: (sample: SampledImageColor) => void
   onError: (message: string) => void
+  /** Replaces the default frame and canvas classes, for surfaces with their own design. */
+  frameClassName?: string
+  canvasClassName?: string
 }
 
 const TOUCH_SAMPLE_TARGET_OFFSET = {
@@ -40,6 +43,8 @@ export default function ColorSamplerCanvas({
   sampleRadius = DEFAULT_SAMPLE_RADIUS,
   onSampleChange,
   onError,
+  frameClassName,
+  canvasClassName,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const imageDataRef = useRef<ImageData | null>(null)
@@ -115,8 +120,13 @@ export default function ColorSamplerCanvas({
       const rect = canvas.getBoundingClientRect()
       const width = Math.max(1, Math.round(rect.width))
       const height = Math.max(1, Math.round(rect.height))
-      canvas.width = width
-      canvas.height = height
+      // Setting a canvas's size clears it, so only resize when it really
+      // changed. A late same-size callback would otherwise wipe the drawn
+      // image without triggering a redraw.
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width
+        canvas.height = height
+      }
       setCanvasSize({ width, height })
     }
 
@@ -230,10 +240,10 @@ export default function ColorSamplerCanvas({
   }
 
   return (
-    <div className="relative min-h-[42dvh] overflow-hidden rounded-3xl border border-white/10 bg-black">
+    <div className={frameClassName ?? 'relative min-h-[42dvh] overflow-hidden rounded-3xl border border-white/10 bg-black'}>
       <canvas
         ref={canvasRef}
-        className="h-[58dvh] max-h-[620px] min-h-[340px] w-full touch-none cursor-crosshair"
+        className={canvasClassName ?? 'h-[58dvh] max-h-[620px] min-h-[340px] w-full touch-none cursor-crosshair'}
         role="img"
         aria-label={`Image color sampling area for ${image.alt}. Move over, tap, or drag on the image to sample a color.`}
         onPointerEnter={(event) => {

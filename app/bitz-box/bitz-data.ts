@@ -4,6 +4,7 @@ import {
   entityLinkColumns,
   toEntityLink,
   applyBitzOrder,
+  cleanDisplayFields,
   type BitzItem,
   type BitzPaint,
   type BitzPaintList,
@@ -86,7 +87,7 @@ export async function getBitzBoxItems(supabase: Supabase, userId: string): Promi
   const [imagesResult, notesResult, themesResult, linksResult] = await Promise.all([
     supabase
       .from('image_assets')
-      .select('id, image_url, alt_text, created_at')
+      .select('id, image_url, alt_text, display_fields, created_at')
       .eq('entity_type', 'bitz_box')
       .eq('entity_id', userId)
       .eq('user_id', userId)
@@ -155,14 +156,16 @@ export async function getBitzBoxItems(supabase: Supabase, userId: string): Promi
   }
 
   const items: BitzItem[] = [
-    ...((imagesResult.error ? [] : imagesResult.data ?? []) as { id: string; image_url: string | null; alt_text: string | null; created_at: string }[])
+    ...((imagesResult.error ? [] : imagesResult.data ?? []) as { id: string; image_url: string | null; alt_text: string | null; display_fields: string[] | null; created_at: string }[])
       .filter((row) => row.image_url)
       .map((row) => ({
         kind: 'picture' as const,
         id: row.id,
         createdAt: row.created_at,
         imageUrl: getSupabaseImageUrl(row.image_url, { width: 480, height: 480, resize: 'cover', quality: 74 }) ?? row.image_url!,
+        fullUrl: row.image_url!,
         caption: row.alt_text,
+        displayFields: cleanDisplayFields(row.display_fields),
       })),
     ...((notesResult.error ? [] : notesResult.data ?? []) as { id: string; body: string; created_at: string }[]).map((row) => ({
       kind: 'note' as const,

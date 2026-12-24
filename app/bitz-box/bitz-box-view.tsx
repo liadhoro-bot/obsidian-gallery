@@ -8,13 +8,26 @@ import { OgPlaque, WorkbenchShell } from '@/src/components/v3'
 import { deleteItem, refreshLinkPreview, saveBitzOrder } from './actions'
 import { linkFallbackTitle, providerLabels } from './link-preview'
 import LinkCoverButton from './link-cover-button'
-import { applyBitzOrder, bitzKey, type BitzItem, type BitzKind, type BitzNote, type BitzPaintList } from './bitz-types'
+import {
+  applyBitzOrder,
+  bitzKey,
+  defaultLinkFields,
+  defaultPictureFields,
+  type BitzItem,
+  type BitzKind,
+  type BitzNote,
+  type BitzPaintList,
+  type BitzPicture,
+  type EntityLink,
+} from './bitz-types'
+import MediaViewer, { embedFor } from './media-viewer'
 import { useCardDrag } from './use-card-drag'
 import styles from './bitz-box.module.css'
 
 const QuickSaveDialog = dynamic(() => import('../dashboard/quick-save-dialog'), { ssr: false })
 const MoveItemSheet = dynamic(() => import('./move-item-sheet'), { ssr: false })
 const EditBitSheet = dynamic(() => import('./edit-bit-sheet'), { ssr: false })
+const EditDetailsSheet = dynamic(() => import('./edit-details-sheet'), { ssr: false })
 
 // Sites behind a login answer with their own name ("Facebook") instead of the post's title.
 function linkTitle(item: { title: string | null; url: string; provider: keyof typeof providerLabels }) {
@@ -159,23 +172,53 @@ function estimateHeight(item: BitzItem, cover?: string) {
 }
 
 function Meta({ icon, label, date }: { icon?: ReactNode; label: string; date: string }) {
+  return <MetaLine icon={icon} parts={[label, formatDate(date)]} />
+}
+
+function MetaLine({ icon, parts }: { icon?: ReactNode; parts: string[] }) {
+  if (!parts.length && !icon) return null
   return (
     <span className={styles.meta}>
       {icon ? <span className={styles.metaIcon}>{icon}</span> : null}
-      <span className={styles.metaText}>
-        {label} · {formatDate(date)}
-      </span>
+      <span className={styles.metaText}>{parts.join(' · ')}</span>
     </span>
   )
 }
 
-function CardContent({ item, cover, onEdit }: { item: BitzItem; cover?: string; onEdit: () => void }) {
+// The details the owner chose for a link card (creator, source, date saved).
+function LinkMeta({ item }: { item: EntityLink }) {
+  const fields = item.displayFields ?? defaultLinkFields
+  const parts: string[] = []
+  if (fields.includes('creator') && item.authorName) parts.push(item.authorName)
+  if (fields.includes('source')) parts.push(providerLabels[item.provider] ?? 'Web')
+  if (fields.includes('date')) parts.push(formatDate(item.createdAt))
+  return <MetaLine icon={fields.includes('source') ? <ProviderIcon provider={item.provider} /> : undefined} parts={parts} />
+}
+
+function PictureMeta({ item }: { item: BitzPicture }) {
+  const fields = item.displayFields ?? defaultPictureFields
+  return <MetaLine icon={<LineIcon name="picture" size={16} />} parts={fields.includes('date') ? ['Image', formatDate(item.createdAt)] : ['Image']} />
+}
+
+// Pictures, videos and links with a picture open in the in-app viewer.
+function opensInViewer(item: BitzItem, cover?: string) {
+  if (item.kind === 'picture') return true
+  return item.kind === 'link' && Boolean(thumbOf(item, cover) || embedFor(item))
+}
+
+function CardContent({ item, cover, onEdit, onOpen }: { item: BitzItem; cover?: string; onEdit: () => void; onOpen: () => void }) {
+  // Keeps the real address on the card (long-press, open in new tab) but shows it in the app.
+  const openInApp = (event: React.MouseEvent) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey) return
+    event.preventDefault()
+    onOpen()
+  }
   if (item.kind === 'link') {
     const thumb = thumbOf(item, cover)
-    const label = providerLabels[item.provider] ?? 'Web'
+    const inViewer = opensInViewer(item, cover)
     if (!thumb) {
       return (
-        <a href={item.url} target="_blank" rel="noopener noreferrer" className={styles.cardPlain}>
+        <a href={item.url} target="_blank" rel="noopener noreferrer" className={styles.cardPlain} onClick={inViewer ? openInApp : undefined}>
           <span className={styles.cardHead}>
             <span className={styles.headIcon}>
               <LineIcon name="link" />
@@ -183,12 +226,12 @@ function CardContent({ item, cover, onEdit }: { item: BitzItem; cover?: string; 
             <strong className={styles.cardTitle}>{linkTitle(item)}</strong>
           </span>
           {item.note || item.authorName ? <span className={styles.cardText}>{item.note || item.authorName}</span> : null}
-          <Meta icon={<ProviderIcon provider={item.provider} />} label={label} date={item.createdAt} />
+          <LinkMeta item={item} />
         </a>
       )
     }
     return (
-      <a href={item.url} target="_blank" rel="noopener noreferrer" className={styles.cardMedia}>
+      <a href={item.url} target="_blank" rel="noopener noreferrer" className={styles.cardMedia} onClick={openInApp}>
         <span className={styles.media} data-link-kind={item.linkKind}>
           {/* Whole picture, fitted, over a blurred copy of itself - tall reels aren't cropped. */}
           <span className={styles.mediaBackdrop} style={{ backgroundImage: `url("${thumb}")` }} aria-hidden="true" />
@@ -198,11 +241,7 @@ function CardContent({ item, cover, onEdit }: { item: BitzItem; cover?: string; 
         </span>
         <span className={styles.caption}>
           <strong className={styles.cardTitle}>{linkTitle(item)}</strong>
-          <Meta
-            icon={<ProviderIcon provider={item.provider} />}
-            label={label}
-            date={item.createdAt}
-          />
+          <LinkMeta item={item} />
         </span>
       </a>
     )
@@ -210,14 +249,14 @@ function CardContent({ item, cover, onEdit }: { item: BitzItem; cover?: string; 
 
   if (item.kind === 'picture') {
     return (
-      <a href={item.imageUrl} target="_blank" rel="noopener noreferrer" className={styles.cardMedia}>
+      <a href={item.fullUrl} target="_blank" rel="noopener noreferrer" className={styles.cardMedia} onClick={openInApp}>
         <span className={styles.media} data-kind="picture">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={item.imageUrl} alt={item.caption ?? ''} loading="lazy" />
         </span>
         <span className={styles.caption}>
           {item.caption ? <strong className={styles.cardTitle}>{item.caption}</strong> : null}
-          <Meta icon={<LineIcon name="picture" size={16} />} label="Image" date={item.createdAt} />
+          <PictureMeta item={item} />
         </span>
       </a>
     )
@@ -252,10 +291,11 @@ function CardContent({ item, cover, onEdit }: { item: BitzItem; cover?: string; 
   )
 }
 
-type SharedArrival = { kind: 'link' | 'note'; again: boolean }
+type SharedArrival = { kind: 'link' | 'note' | 'failed'; again: boolean }
 
 function sharedMessage(shared: SharedArrival | null) {
   if (!shared) return null
+  if (shared.kind === 'failed') return 'Couldn’t save that share. Copy the link and tap + to save it.'
   const what = shared.kind === 'note' ? 'Note' : 'Link'
   return shared.again ? `${what} was already in The Bitz Box.` : `${what} saved to The Bitz Box.`
 }
@@ -277,6 +317,8 @@ export default function BitzBoxView({
   const [covers, setCovers] = useState<Record<string, string>>({})
   const [menuFor, setMenuFor] = useState<string | null>(null)
   const [editing, setEditing] = useState<BitzNote | BitzPaintList | null>(null)
+  const [editingDetails, setEditingDetails] = useState<EntityLink | BitzPicture | null>(null)
+  const [viewing, setViewing] = useState<EntityLink | BitzPicture | null>(null)
   const [toastLink, setToastLink] = useState<string | null>(null)
 
   // After a share, drop ?shared from the address so a reload doesn't say it again.
@@ -392,7 +434,16 @@ export default function BitzBoxView({
     const media = item.kind === 'picture' || Boolean(thumbOf(item, covers[item.id]))
     return (
       <li key={key} {...cardProps(key)} className={styles.item} data-kind={item.kind} data-media={media} data-dragging={dragKey === key || undefined}>
-        <CardContent item={item} cover={covers[item.id]} onEdit={() => { if (item.kind === 'note' || item.kind === 'paints') setEditing(item) }} />
+        <CardContent
+          item={item}
+          cover={covers[item.id]}
+          onEdit={() => {
+            if (item.kind === 'note' || item.kind === 'paints') setEditing(item)
+          }}
+          onOpen={() => {
+            if (item.kind === 'link' || item.kind === 'picture') setViewing(item)
+          }}
+        />
         <span className={styles.menuWrap} data-card-menu>
           <button
             type="button"
@@ -420,19 +471,18 @@ export default function BitzBoxView({
               >
                 File it
               </button>
-              {item.kind === 'note' || item.kind === 'paints' ? (
-                <button
-                  type="button"
-                  role="menuitem"
-                  className={styles.menuItem}
-                  onClick={() => {
-                    setMenuFor(null)
-                    setEditing(item)
-                  }}
-                >
-                  Edit
-                </button>
-              ) : null}
+              <button
+                type="button"
+                role="menuitem"
+                className={styles.menuItem}
+                onClick={() => {
+                  setMenuFor(null)
+                  if (item.kind === 'note' || item.kind === 'paints') setEditing(item)
+                  else setEditingDetails(item)
+                }}
+              >
+                Edit
+              </button>
               {needsCover ? (
                 <LinkCoverButton
                   linkId={item.id}
@@ -528,6 +578,24 @@ export default function BitzBoxView({
           }}
         />
       ) : null}
+
+      {editingDetails ? (
+        <EditDetailsSheet
+          key={editingDetails.id}
+          item={editingDetails}
+          onClose={() => setEditingDetails(null)}
+          onSaved={() => {
+            const kind = editingDetails.kind === 'picture' ? 'Picture' : editingDetails.linkKind === 'video' ? 'Video' : 'Link'
+            setEditingDetails(null)
+            setToastLink(null)
+            setToast(kind + ' saved.')
+            window.setTimeout(() => setToast(null), 3200)
+            router.refresh()
+          }}
+        />
+      ) : null}
+
+      {viewing ? <MediaViewer item={viewing} cover={covers[viewing.id]} onClose={() => setViewing(null)} /> : null}
 
       {filing ? (
         <MoveItemSheet

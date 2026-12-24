@@ -8,6 +8,7 @@ export type ColorSamplerSource =
   | 'recipe_gallery'
   | 'theme_gallery'
   | 'unit_stage'
+  | 'bitz_box'
 
 export type SampledImageColor = {
   hex: string

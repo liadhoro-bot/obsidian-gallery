@@ -1,0 +1,103 @@
+/* Full-screen viewer for saved pictures and videos, over the app. */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: var(--og-space-3);
+  padding: max(56px, calc(env(safe-area-inset-top) + 48px)) var(--og-space-3) max(var(--og-space-4), env(safe-area-inset-bottom));
+  background: rgb(4 8 10 / 0.94);
+  overscroll-behavior: contain;
+  touch-action: manipulation;
+}
+
+.close {
+  position: absolute;
+  top: max(var(--og-space-2), env(safe-area-inset-top));
+  right: var(--og-space-2);
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--og-brass-700) 70%, transparent);
+  border-radius: var(--og-radius-round);
+  background: rgb(0 0 0 / 0.5);
+  color: var(--og-paper-50);
+}
+
+.stage {
+  display: grid;
+  min-height: 0;
+  place-items: center;
+  container-type: size;
+}
+
+.frame {
+  width: min(100cqw, 960px);
+  aspect-ratio: 16 / 9;
+  max-height: 100cqh;
+  border: 0;
+  border-radius: var(--og-radius-s);
+  background: #000;
+}
+
+.stage[data-tall] .frame {
+  width: auto;
+  height: min(100cqh, 760px);
+  aspect-ratio: 9 / 16;
+  max-width: 100cqw;
+}
+
+.image {
+  max-width: 100cqw;
+  max-height: 100cqh;
+  border-radius: var(--og-radius-s);
+  object-fit: contain;
+}
+
+.footer {
+  display: grid;
+  justify-items: center;
+  gap: var(--og-space-2);
+  text-align: center;
+}
+
+.title {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--og-paper-50);
+  font-weight: 700;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.open {
+  display: inline-grid;
+  min-height: 44px;
+  place-items: center;
+  padding: 0 var(--og-space-4);
+  border: 1px solid color-mix(in srgb, var(--og-brass-700) 84%, var(--og-ink-950));
+  border-radius: var(--og-radius-round);
+  background-color: var(--og-walnut-950);
+  background-image: var(--og-material-ebonized-control);
+  color: var(--og-paper-50);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--og-space-2);
+}
+
+.actions .open {
+  grid-auto-flow: column;
+  gap: var(--og-space-2);
+  cursor: pointer;
+}
+
