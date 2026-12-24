@@ -640,11 +640,24 @@ button.thumbEmpty {
   cursor: zoom-out;
 }
 
-.lightboxMove {
+.lightboxActions {
   position: absolute;
-  inset: auto 50% max(24px, env(safe-area-inset-bottom)) auto;
-  transform: translateX(50%);
+  bottom: max(24px, env(safe-area-inset-bottom));
+  left: 50%;
+  display: flex;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  gap: 10px;
+  transform: translateX(-50%);
+  cursor: default;
+}
+
+.lightboxAction {
+  display: inline-flex;
   min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
   padding: 0 22px;
   border: 1px solid color-mix(in srgb, var(--og-brass-700) 80%, black);
   border-radius: 999px;

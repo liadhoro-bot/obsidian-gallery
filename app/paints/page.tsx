@@ -3,6 +3,7 @@ import PaintsV3Preview from './paints-v3-preview'
 import { hasV3PreviewSession } from '../../lib/v3-preview-server'
 import { createClient, getSessionUser } from '../../utils/supabase/server'
 import { createPerfTimer } from '../../utils/perf/server'
+import { buildVaultColorMatchHref } from '../../components/color-sampler/color-match-navigation'
 import { getPaintsV3Payload } from './paints-v3-data'
 import { getFeatureGuidesForPage } from '../components/feature-guide-data'
 import { paintsFeatureGuides } from '../components/feature-guide-presets'
@@ -19,8 +20,12 @@ export default async function PaintsPage({ searchParams }: PaintsPageProps) {
   const params = searchParams ? await searchParams : undefined
   const isPreview = await hasV3PreviewSession(params?.preview)
 
+  // ?match=#RRGGBB opens the library sorted by closeness to that color (from Match paint).
+  const matchHex = params?.match?.match(/^#?([0-9a-f]{6})$/i)?.[1].toLowerCase()
+  const matchColor = matchHex ? `#${matchHex}` : undefined
+
   if (!isPreview) {
-    redirect('/vault')
+    redirect(matchColor ? buildVaultColorMatchHref(matchColor) : '/vault')
   }
 
   const supabase = await createClient()
@@ -42,8 +47,5 @@ export default async function PaintsPage({ searchParams }: PaintsPageProps) {
   )
 
   perf.total()
-  // ?match=#RRGGBB opens the library sorted by closeness to that colour (from Match paint).
-  const matchColor = /^#?[0-9a-f]{6}$/i.test(params?.match ?? '') ? `#${params!.match!.replace('#', '').toLowerCase()}` : undefined
-
   return <PaintsV3Preview featureGuides={featureGuides} initialPayload={payload} initialMatchColor={matchColor} />
 }

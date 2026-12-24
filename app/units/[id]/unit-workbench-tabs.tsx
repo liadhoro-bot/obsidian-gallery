@@ -52,10 +52,12 @@ import type {
 } from './unit-v3-preview'
 import styles from './unit-workbench-og.module.css'
 import dynamic from 'next/dynamic'
+import EyedropperIcon from '@/components/color-sampler/EyedropperIcon'
 import { OgDialog, OgDialogAction } from '@/src/components/v3'
 import ReferencesList from '../../bitz-box/references-list'
 
 const MoveItemSheet = dynamic(() => import('../../bitz-box/move-item-sheet'), { ssr: false })
+const MatchPaintSheet = dynamic(() => import('@/components/color-sampler/MatchPaintSheet'), { ssr: false })
 
 export type WorkbenchTab = 'overview' | 'workflow'
 
@@ -967,6 +969,8 @@ function UnitPaletteSheetBody({ unit }: { unit: PreviewUnit }) {
 function GalleryCard({ unit, onEditGallery }: { unit: PreviewUnit; onEditGallery: (focus?: 'snapshots') => void }) {
   const [viewing, setViewing] = useState<'inspiration' | 'snapshots' | null>(null)
   const [zoomed, setZoomed] = useState<PreviewGalleryImage | null>(null)
+  // Match paint takes the photo's place, and closing it brings the photo back.
+  const [isSampling, setIsSampling] = useState(false)
   const [movingImage, setMovingImage] = useState<PreviewGalleryImage | null>(null)
   const router = useRouter()
   const images = unit.galleryImages ?? []
@@ -1025,7 +1029,7 @@ function GalleryCard({ unit, onEditGallery }: { unit: PreviewUnit; onEditGallery
         </div>
       ))}
 
-      {open ? (
+      {open && !isSampling ? (
         <Sheet title={open.title} eyebrow={`${open.items.length} images`} onClose={() => setViewing(null)} wide>
           <div className={styles.galleryGrid}>
             {open.items.map((image) => (
@@ -1047,20 +1051,39 @@ function GalleryCard({ unit, onEditGallery }: { unit: PreviewUnit; onEditGallery
           </button>
         </Sheet>
       ) : null}
-      {zoomed ? (
+      {zoomed && isSampling ? (
+        <MatchPaintSheet
+          src={zoomed.image}
+          alt={zoomed.alt}
+          source="unit_gallery"
+          backLabel="Back to the photo"
+          onClose={() => setIsSampling(false)}
+          onMatched={() => {
+            setIsSampling(false)
+            setZoomed(null)
+            setViewing(null)
+          }}
+        />
+      ) : null}
+      {zoomed && !isSampling ? (
         <div className={styles.lightbox} data-wb-sheet="true" role="dialog" aria-modal="true" aria-label={zoomed.alt} onClick={() => setZoomed(null)}>
           <Image src={zoomed.image} alt={zoomed.alt} fill sizes="100vw" className="object-contain" />
-          <button
-            type="button"
-            className={styles.lightboxMove}
-            onClick={(event) => {
-              event.stopPropagation()
-              setMovingImage(zoomed)
-              setZoomed(null)
-            }}
-          >
-            Move to…
-          </button>
+          <div className={styles.lightboxActions} onClick={(event) => event.stopPropagation()}>
+            <button type="button" className={styles.lightboxAction} onClick={() => setIsSampling(true)}>
+              <EyedropperIcon />
+              Match paint
+            </button>
+            <button
+              type="button"
+              className={styles.lightboxAction}
+              onClick={() => {
+                setMovingImage(zoomed)
+                setZoomed(null)
+              }}
+            >
+              Move to…
+            </button>
+          </div>
         </div>
       ) : null}
       {movingImage ? (

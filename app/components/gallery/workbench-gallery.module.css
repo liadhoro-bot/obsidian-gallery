@@ -366,6 +366,20 @@
   font: 800 12px/1 var(--og-font-ui);
 }
 
+.lightboxMatch {
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+  gap: 8px;
+  border: var(--og-border-width) solid color-mix(in srgb, var(--og-brass-700) 62%, var(--og-ink-950));
+  border-radius: var(--og-radius-round);
+  background-color: var(--og-walnut-950);
+  background-image: var(--og-material-ebonized-control);
+  color: var(--og-brass-500);
+  padding: 0 14px;
+  font: 800 12px/1 var(--og-font-ui);
+}
+
 .lightboxTools {
   position: fixed;
   left: 16px;

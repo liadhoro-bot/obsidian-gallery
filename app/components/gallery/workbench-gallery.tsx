@@ -1,14 +1,17 @@
 'use client'
 
+import dynamic from 'next/dynamic'
 import Image from 'next/image'
 import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import SampleColorFromImageAction from '@/components/color-sampler/SampleColorFromImageAction'
+import EyedropperIcon from '@/components/color-sampler/EyedropperIcon'
 import type { ColorSamplerSource } from '@/components/color-sampler/types'
 import { prepareGalleryUploads } from '../../../utils/images/prepare-gallery-uploads'
 import GalleryPager, { useGalleryPages } from './gallery-pager'
 import styles from './workbench-gallery.module.css'
+
+const MatchPaintSheet = dynamic(() => import('@/components/color-sampler/MatchPaintSheet'), { ssr: false })
 
 // The unit and project galleries, built like the deck editor gallery
 // (app/guides/decks/[id]/deck-editor-client.tsx DeckGallery): square tiles,
@@ -83,6 +86,8 @@ export default function WorkbenchGallery<T extends WorkbenchGalleryItem>({
   const [draggingImageId, setDraggingImageId] = useState<string | null>(null)
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null)
   const [expandedImageId, setExpandedImageId] = useState<string | null>(null)
+  // Match paint takes the lightbox's place, and closing it brings the photo back.
+  const [isSampling, setIsSampling] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [isMounted, setIsMounted] = useState(false)
   const galleryInputRef = useRef<HTMLInputElement>(null)
@@ -104,7 +109,7 @@ export default function WorkbenchGallery<T extends WorkbenchGalleryItem>({
     localImages.find((image) => image.id === expandedImageId) ?? null
 
   useEffect(() => {
-    if (!expandedImageId) return
+    if (!expandedImageId || isSampling) return
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') setExpandedImageId(null)
@@ -112,7 +117,7 @@ export default function WorkbenchGallery<T extends WorkbenchGalleryItem>({
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [expandedImageId])
+  }, [expandedImageId, isSampling])
 
   function commit(updater: (current: T[]) => T[]) {
     const next = updater(imagesRef.current)
@@ -537,7 +542,21 @@ export default function WorkbenchGallery<T extends WorkbenchGalleryItem>({
         onPageChange={pages.goToPage}
       />
 
-      {expandedImage && isMounted
+      {expandedImage && samplerSourceType && isSampling ? (
+        <MatchPaintSheet
+          src={getSrc(expandedImage)}
+          alt={getAlt(expandedImage)}
+          source={samplerSourceType}
+          backLabel="Back to the photo"
+          onClose={() => setIsSampling(false)}
+          onMatched={() => {
+            setIsSampling(false)
+            setExpandedImageId(null)
+          }}
+        />
+      ) : null}
+
+      {expandedImage && isMounted && !isSampling
         ? createPortal(
             <div
               className={styles.lightbox}
@@ -552,13 +571,10 @@ export default function WorkbenchGallery<T extends WorkbenchGalleryItem>({
                 <div className={styles.lightboxTools}>
                   {lightboxActions?.(expandedImage, () => setExpandedImageId(null))}
                   {samplerSourceType ? (
-                    <SampleColorFromImageAction
-                      imageSrc={getSrc(expandedImage)}
-                      imageAlt={getAlt(expandedImage)}
-                      sourceType={samplerSourceType}
-                      sourceId={expandedImage.id}
-                      label="Match Paint"
-                    />
+                    <button type="button" className={styles.lightboxMatch} onClick={() => setIsSampling(true)}>
+                      <EyedropperIcon />
+                      Match paint
+                    </button>
                   ) : null}
                 </div>
               ) : null}

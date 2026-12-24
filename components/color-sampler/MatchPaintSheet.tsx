@@ -1,49 +1,60 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, useTransition } from 'react'
+import { useRouter } from '@/app/components/navigation-feedback/navigation-provider'
 import { OgDialog, OgDialogAction } from '@/src/components/v3'
 import ColorSamplerCanvas from '@/components/color-sampler/ColorSamplerCanvas'
 import { useColorSampler } from '@/components/color-sampler/useColorSampler'
-import type { SampledImageColor } from '@/components/color-sampler/types'
+import { buildPaintsColorMatchHref } from '@/components/color-sampler/color-match-navigation'
+import type { ColorSamplerSource, SampledImageColor } from '@/components/color-sampler/types'
 import { capturePostHog } from '@/utils/analytics/client'
-import quickSave from '../dashboard/quick-save.module.css'
-import styles from './bitz-color-sampler.module.css'
+import quickSave from '@/app/dashboard/quick-save.module.css'
+import styles from './match-paint-sheet.module.css'
 
-// The paint-matching eyedropper in the Bitz Box's own design. Sampling logic is
-// shared with the gallery sampler; only the sheet around it is different.
-export default function BitzColorSampler({
+// The V3 paint-matching eyedropper: pick a color from a picture, then see the
+// closest paints on the Paints page. Used by gallery photos and the Bitz Box.
+// It sits below full-screen viewers, so hide the viewer while it's open.
+export default function MatchPaintSheet({
   src,
   alt,
+  source,
+  backLabel,
   onClose,
-  onMatch,
+  onMatched,
 }: {
   src: string
   alt?: string
+  source: ColorSamplerSource
+  backLabel: string
   onClose: () => void
-  onMatch: (hex: string) => void
+  /** Runs as the Paints page starts opening, to close whatever opened the sheet. */
+  onMatched?: () => void
 }) {
+  const router = useRouter()
+  const [, startTransition] = useTransition()
   const imageSource = useMemo(() => ({ src, alt }), [src, alt])
   const { workingImage, status, error, setError } = useColorSampler({
     imageSource,
-    imageSourceType: 'bitz_box',
+    imageSourceType: source,
     open: true,
   })
   const [sample, setSample] = useState<SampledImageColor | null>(null)
 
   useEffect(() => {
-    void capturePostHog('color_sampler_opened', { source: 'bitz_box', input_method: 'existing_image' })
-  }, [])
+    void capturePostHog('color_sampler_opened', { source, input_method: 'existing_image' })
+  }, [source])
 
   function match() {
     if (!sample) return
     void capturePostHog('color_sampler_match_requested', {
-      source: 'bitz_box',
+      source,
       sampled_hex: sample.hex,
       sample_radius: sample.sampleRadius,
       image_width: workingImage?.width,
       image_height: workingImage?.height,
     })
-    onMatch(sample.hex)
+    onMatched?.()
+    startTransition(() => router.push(buildPaintsColorMatchHref(sample.hex)))
   }
 
   return (
@@ -59,7 +70,7 @@ export default function BitzColorSampler({
             Find matching paints
           </OgDialogAction>
           <button type="button" className={quickSave.textLink} onClick={onClose}>
-            Back to the bit
+            {backLabel}
           </button>
         </>
       }
@@ -75,7 +86,7 @@ export default function BitzColorSampler({
           }}
           onError={(message) => {
             setError(message)
-            void capturePostHog('color_sampler_failed', { source: 'bitz_box' })
+            void capturePostHog('color_sampler_failed', { source })
           }}
         />
       ) : (
@@ -87,7 +98,7 @@ export default function BitzColorSampler({
       )}
       {error ? (
         <p className={quickSave.error} role="alert">
-          Couldn’t read this picture. Open it on the site instead, or save the picture itself to The Bitz Box.
+          Couldn’t read this picture. Try another one.
         </p>
       ) : null}
       <div className={styles.sample}>

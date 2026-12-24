@@ -1,9 +1,8 @@
 'use client'
 
 import dynamic from 'next/dynamic'
-import { useEffect, useState, useTransition } from 'react'
+import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { useRouter } from '@/app/components/navigation-feedback/navigation-provider'
 import EyedropperIcon from '@/components/color-sampler/EyedropperIcon'
 import { useVideoEmbed } from '@/app/guides/shared/use-video-embed'
 import { parseVideoLink } from '@/lib/video-links'
@@ -11,14 +10,7 @@ import { linkFallbackTitle, providerLabels } from './link-preview'
 import type { BitzPicture, EntityLink } from './bitz-types'
 import styles from './media-viewer.module.css'
 
-const BitzColorSampler = dynamic(() => import('./bitz-color-sampler'), { ssr: false })
-
-// The V3 Paints page, sorted by closeness to the picked colour.
-function paintsMatchHref(hex: string) {
-  const params = new URLSearchParams({ match: hex.toUpperCase() })
-  if (new URLSearchParams(window.location.search).get('preview') === '1') params.set('preview', '1')
-  return `/paints?${params.toString()}`
-}
+const MatchPaintSheet = dynamic(() => import('@/components/color-sampler/MatchPaintSheet'), { ssr: false })
 
 type Embed = { src: string; tall: boolean }
 
@@ -71,8 +63,6 @@ export default function MediaViewer({
   cover?: string
   onClose: () => void
 }) {
-  const router = useRouter()
-  const [, startTransition] = useTransition()
   const [sampling, setSampling] = useState(false)
   const video = useVideoEmbed(item.kind === 'link' ? item.url : null)
 
@@ -100,14 +90,13 @@ export default function MediaViewer({
   // The sheet replaces the viewer while it's open, which also stops a playing video.
   if (sampling && sampleSrc) {
     return (
-      <BitzColorSampler
+      <MatchPaintSheet
         src={sampleSrc}
         alt={title ?? undefined}
+        source="bitz_box"
+        backLabel="Back to the bit"
         onClose={() => setSampling(false)}
-        onMatch={(hex) => {
-          onClose()
-          startTransition(() => router.push(paintsMatchHref(hex)))
-        }}
+        onMatched={onClose}
       />
     )
   }

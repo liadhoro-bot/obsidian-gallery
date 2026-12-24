@@ -21,3 +21,11 @@ export function buildVaultColorMatchHref(
 
   return `/vault?${searchParams.toString()}`
 }
+
+// The V3 Paints page, sorted by closeness to the picked color. Browser only:
+// it carries over ?preview=1 from the current page.
+export function buildPaintsColorMatchHref(hex: string) {
+  const params = new URLSearchParams({ match: hex.toUpperCase() })
+  if (new URLSearchParams(window.location.search).get('preview') === '1') params.set('preview', '1')
+  return `/paints?${params.toString()}`
+}
